@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    GEOAPIFY_API_KEY: str = "b8bcfe11b6a74058b95746f7eef1cf04"
     model_config = ConfigDict(case_sensitive=True, env_file=".env")
 
     PROJECT_NAME: str = "Sistema de Reservas - Core Service"
@@ -11,6 +12,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "dev-secret-key-change-in-production-2026"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    
 
     # Configurações do usuário administrador inicial
     ADMIN_NAME: str = "Administrador"
