@@ -1,13 +1,20 @@
-import uuid
-from typing import List
 
-from pydantic import BaseModel, ConfigDict, Field
+import uuid
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+# Remove os espacos das pontas ANTES de medir o tamanho:
+# assim "   " vira "" e cai na validacao.
+Nome = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
 
 
 class CidadeCreateSchema(BaseModel):
     """O que o cliente envia em POST /cidades."""
 
-    nome: str = Field(min_length=1, max_length=100)
+    nome: Nome
 
 
 class CidadeResponseSchema(BaseModel):
@@ -20,13 +27,9 @@ class CidadeResponseSchema(BaseModel):
 
 
 class HotelCreateSchema(BaseModel):
-    """Dados necessarios para criar um hotel.
+    """Dados necessarios para criar um hotel."""
 
-    A cidade entra como ID para evitar ambiguidade entre reutilizar uma cidade
-    existente ou criar uma nova.
-    """
-
-    nome: str = Field(min_length=1, max_length=100)
+    nome: Nome
     cidade_id: uuid.UUID
     estrelas: int = Field(ge=1, le=5)
 
@@ -34,7 +37,7 @@ class HotelCreateSchema(BaseModel):
 class HotelUpdateSchema(BaseModel):
     """Dados permitidos para atualizar um hotel."""
 
-    nome: str | None = Field(default=None, min_length=1, max_length=100)
+    nome: Nome | None = None
     cidade_id: uuid.UUID | None = None
     estrelas: int | None = Field(default=None, ge=1, le=5)
 
@@ -62,9 +65,6 @@ class HotelResponseSchema(BaseModel):
 
 
 class CidadeComHoteisSchema(CidadeResponseSchema):
-    """Cidade com a lista de hoteis aninhada (Issue #11).
+    """Cidade com a lista de hoteis aninhada (Issue #11)."""
 
-    Usada onde a listagem de hoteis da cidade for solicitada explicitamente.
-    """
-
-    hoteis: List[HotelResponseSchema] = Field(default_factory=list)
+    hoteis: list[HotelResponseSchema] = Field(default_factory=list)
