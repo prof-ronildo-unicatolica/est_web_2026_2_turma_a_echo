@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    GEOAPIFY_API_KEY: str = "b8bcfe11b6a74058b95746f7eef1cf04"
+    GEOAPIFY_API_KEY: str = ""
     model_config = ConfigDict(case_sensitive=True, env_file=".env")
 
     PROJECT_NAME: str = "Sistema de Reservas - Core Service"

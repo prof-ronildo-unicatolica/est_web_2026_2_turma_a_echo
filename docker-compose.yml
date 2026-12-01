@@ -72,6 +72,7 @@ services:
       - MONGODB_DB=hotel_mongo_dev
       - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin_echo_dev}
+      - GEOAPIFY_API_KEY=${GEOAPIFY_API_KEY:-}
     ports:
       - "8000:8000"
     depends_on:
