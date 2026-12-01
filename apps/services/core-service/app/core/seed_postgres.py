@@ -1,8 +1,8 @@
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.security import hash_password
-from app.repositories.usuario_repository import UsuarioRepository
 from app.models.hotel import Cidade, Hotel
+from app.repositories.usuario_repository import UsuarioRepository
 
 
 def seed_admin_user() -> None:
