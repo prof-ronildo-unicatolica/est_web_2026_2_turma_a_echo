@@ -11,6 +11,7 @@ from app.api.v1.sobre import router as sobre_router
 from app.core.config import settings
 from app.core.database import get_mongo_db
 from app.core.seed_mongo import seed_mongo_users
+from app.api.v1.hoteis_reais import router as hoteis_reais_router
 
 
 @asynccontextmanager
@@ -40,6 +41,10 @@ app.include_router(health_router, prefix=settings.API_V1_STR)
 app.include_router(sobre_router, prefix=settings.API_V1_STR)
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(cidades_router, prefix=settings.API_V1_STR)
+app.include_router(
+    hoteis_reais_router,
+    prefix=settings.API_V1_STR,
+)
 app.include_router(hoteis_router, prefix=settings.API_V1_STR)
 
 
