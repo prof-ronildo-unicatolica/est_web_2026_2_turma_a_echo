@@ -388,3 +388,62 @@ main h1 {
     font-size: 1.7rem;
   }
 }
+
+
+.reservas-page {
+  padding-bottom: 2rem;
+}
+
+.reservas-header {
+  margin-bottom: 1.5rem;
+}
+
+.reservas-header h1 {
+  color: var(--hotel-dark);
+  font-size: 2rem;
+  font-weight: 800;
+  margin: 0.35rem 0 0.5rem;
+}
+
+.reservas-header p {
+  color: var(--hotel-muted);
+  margin: 0;
+}
+
+.reservas-empty {
+  max-width: 720px;
+  margin: 2rem auto 0;
+  padding: 4rem 2rem;
+  text-align: center;
+  background: var(--hotel-white);
+  border: 1px solid var(--hotel-border);
+  border-radius: 18px;
+  box-shadow: 0 8px 25px rgba(15, 23, 42, 0.06);
+}
+
+.reservas-empty-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+}
+
+.reservas-empty h2 {
+  color: var(--hotel-dark);
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-bottom: 0.6rem;
+}
+
+.reservas-empty p {
+  color: var(--hotel-muted);
+  margin-bottom: 1.5rem;
+}
+
+@media (max-width: 576px) {
+  .reservas-empty {
+    padding: 3rem 1.25rem;
+  }
+
+  .reservas-header h1 {
+    font-size: 1.7rem;
+  }
+}
