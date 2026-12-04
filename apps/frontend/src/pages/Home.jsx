@@ -3,75 +3,103 @@ import { apiGet } from "../services/api"
 
 export default function Home() {
   const [dados, setDados] = useState(null)
-  const [erro, setErro] = useState("")
 
   useEffect(() => {
     apiGet("/sobre")
       .then(setDados)
-      .catch(() => setErro("Não foi possível conectar com o backend."))
+      .catch(() => setDados(null))
   }, [])
 
   return (
-    <div className="home-page">
-      <section className="home-hero">
-        <div>
-          <span className="home-badge">HOTELARIA</span>
+    <section className="home-page">
+      <div className="home-hero">
+        <div className="home-overlay" />
 
-          <h1>Sistema de Reservas</h1>
+        <div className="home-hero-content">
+          <span className="home-badge">HOTELARIA • ESTÁGIO II</span>
+
+          <h1>
+            Encontre o hotel ideal
+            <br />
+            para sua viagem
+          </h1>
 
           <p>
-            Encontre hotéis, consulte informações e gerencie suas reservas
-            de forma simples e organizada.
+            Pesquise hotéis por cidade, compare opções e
+            faça sua reserva de forma simples e segura.
           </p>
 
-          <a href="/hoteis" className="btn btn-primary btn-lg">
-            Explorar hotéis
-          </a>
-        </div>
-      </section>
+          <form
+            className="home-search"
+            onSubmit={(event) => {
+              event.preventDefault()
+              window.location.href = "/hoteis"
+            }}
+          >
+            <div className="home-search-input">
+              <span>📍</span>
+              <input
+                type="text"
+                placeholder="Digite uma cidade, como Palmas"
+              />
+            </div>
 
-      {erro && (
-        <div className="alert alert-danger mt-4">
-          {erro}
+            <button type="submit" className="home-search-button">
+              🔍 Buscar hotéis
+            </button>
+          </form>
         </div>
-      )}
+      </div>
+
+      <div className="home-benefits">
+        <div className="home-benefit">
+          <div className="home-benefit-icon">🏨</div>
+          <div>
+            <h3>Diversas opções</h3>
+            <p>Hotéis para diferentes perfis e destinos.</p>
+          </div>
+        </div>
+
+        <div className="home-benefit">
+          <div className="home-benefit-icon">📅</div>
+          <div>
+            <h3>Reservas seguras</h3>
+            <p>Gerencie sua hospedagem com praticidade.</p>
+          </div>
+        </div>
+
+        <div className="home-benefit">
+          <div className="home-benefit-icon">🛡️</div>
+          <div>
+            <h3>Plataforma confiável</h3>
+            <p>Uma experiência simples e organizada.</p>
+          </div>
+        </div>
+      </div>
 
       {dados && (
-        <section className="home-info mt-4">
-          <div className="card">
-            <div className="card-body">
-              <span className="home-section-label">
-                SOBRE O PROJETO
-              </span>
+        <div className="home-project">
+          <span className="home-section-label">SOBRE O PROJETO</span>
+          <h2>{dados.equipe}</h2>
 
-              <h2 className="h4 mt-2 mb-4">
-                {dados.equipe}
-              </h2>
+          <div className="home-project-details">
+            <div>
+              <span>Professor</span>
+              <strong>{dados.professor.nome}</strong>
+            </div>
 
-              <div className="home-details">
-                <div>
-                  <span>Professor</span>
-                  <strong>{dados.professor.nome}</strong>
-                </div>
+            <div>
+              <span>Ano</span>
+              <strong>{dados.ano}</strong>
+            </div>
 
-                <div>
-                  <span>Ano</span>
-                  <strong>{dados.ano}</strong>
-                </div>
-
-                <div>
-                  <span>Semestre</span>
-                  <strong>{dados.semestre}</strong>
-                </div>
-              </div>
-
-              <div className="alert alert-success mt-4 mb-0">
-                Backend conectado com sucesso!
-              </div>
+            <div>
+              <span>Semestre</span>
+              <strong>{dados.semestre}</strong>
             </div>
           </div>
-        </section>
+        </div>
       )}
-    </div>
+    </section>
   )
 }
