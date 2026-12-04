@@ -36,17 +36,7 @@ export default function HoteisReais() {
   }
 
   return (
-    <section className="hotels-page">
-      <div className="hotels-header">
-        <span className="home-section-label">HOSPEDAGEM</span>
-
-        <h2>Encontre seu hotel</h2>
-
-        <p>
-          Pesquise hotéis reais por cidade e encontre opções para sua viagem.
-        </p>
-      </div>
-
+    <div>
       <form onSubmit={buscarHoteis} className="hotel-search">
         <div className="hotel-search-input">
           <span>📍</span>
@@ -62,10 +52,10 @@ export default function HoteisReais() {
 
         <button
           type="submit"
-          className="btn btn-primary hotel-search-button"
+          className="hotel-search-button"
           disabled={carregando}
         >
-          {carregando ? "Buscando..." : "Buscar hotéis"}
+          {carregando ? "Buscando..." : "🔍 Buscar hotéis"}
         </button>
       </form>
 
@@ -89,8 +79,7 @@ export default function HoteisReais() {
         <div className="hotel-results-header">
           <div>
             <span className="home-section-label">RESULTADOS</span>
-
-            <h3>Hotéis em {cidadeBuscada}</h3>
+            <h2>Hotéis em {cidadeBuscada}</h2>
           </div>
 
           <span className="hotel-count">
@@ -117,7 +106,7 @@ export default function HoteisReais() {
                 </div>
               )}
 
-              <div className="card-body hotel-card-body">
+              <div className="card-body">
                 <span className="hotel-source">
                   HOTEL REAL
                 </span>
@@ -128,15 +117,13 @@ export default function HoteisReais() {
 
                 {hotel.endereco && (
                   <p className="hotel-info">
-                    <span>📍</span>
-                    {hotel.endereco}
+                    📍 {hotel.endereco}
                   </p>
                 )}
 
                 {hotel.telefone && (
                   <p className="hotel-info">
-                    <span>📞</span>
-                    {hotel.telefone}
+                    📞 {hotel.telefone}
                   </p>
                 )}
 
@@ -147,7 +134,7 @@ export default function HoteisReais() {
                     rel="noreferrer"
                     className="btn btn-outline-primary hotel-button"
                   >
-                    Ver site
+                    Visitar site
                   </a>
                 )}
               </div>
@@ -164,11 +151,10 @@ export default function HoteisReais() {
 
           <p>
             Não encontramos hotéis para{" "}
-            <strong>{cidadeBuscada}</strong>.
-            Tente pesquisar outra cidade.
+            <strong>{cidadeBuscada}</strong>. Tente pesquisar outra cidade.
           </p>
         </div>
       )}
-    </section>
+    </div>
   )
 }
