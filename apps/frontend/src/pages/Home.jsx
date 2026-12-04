@@ -12,37 +12,65 @@ export default function Home() {
   }, [])
 
   return (
-    <div>
-      <h1 className="mb-4">Sistema de Reservas</h1>
+    <div className="home-page">
+      <section className="home-hero">
+        <div>
+          <span className="home-badge">HOTELARIA</span>
+
+          <h1>Sistema de Reservas</h1>
+
+          <p>
+            Encontre hotéis, consulte informações e gerencie suas reservas
+            de forma simples e organizada.
+          </p>
+
+          <a href="/hoteis" className="btn btn-primary btn-lg">
+            Explorar hotéis
+          </a>
+        </div>
+      </section>
 
       {erro && (
-        <div className="alert alert-danger">
+        <div className="alert alert-danger mt-4">
           {erro}
         </div>
       )}
 
       {dados && (
-        <div className="card">
-          <div className="card-body">
-            <h5 className="card-title">{dados.equipe}</h5>
+        <section className="home-info mt-4">
+          <div className="card">
+            <div className="card-body">
+              <span className="home-section-label">
+                SOBRE O PROJETO
+              </span>
 
-            <p className="card-text">
-              <strong>Professor:</strong> {dados.professor.nome}
-            </p>
+              <h2 className="h4 mt-2 mb-4">
+                {dados.equipe}
+              </h2>
 
-            <p className="card-text">
-              <strong>Ano:</strong> {dados.ano}
-            </p>
+              <div className="home-details">
+                <div>
+                  <span>Professor</span>
+                  <strong>{dados.professor.nome}</strong>
+                </div>
 
-            <p className="card-text">
-              <strong>Semestre:</strong> {dados.semestre}
-            </p>
+                <div>
+                  <span>Ano</span>
+                  <strong>{dados.ano}</strong>
+                </div>
 
-            <div className="alert alert-success mt-3">
-              Backend conectado com sucesso!
+                <div>
+                  <span>Semestre</span>
+                  <strong>{dados.semestre}</strong>
+                </div>
+              </div>
+
+              <div className="alert alert-success mt-4 mb-0">
+                Backend conectado com sucesso!
+              </div>
             </div>
           </div>
-        </div>
+        </section>
       )}
     </div>
   )

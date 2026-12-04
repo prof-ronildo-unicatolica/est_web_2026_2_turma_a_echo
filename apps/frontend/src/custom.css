@@ -1,4 +1,254 @@
-/* 
-  Arquivo CSS para personalizacao propria dos alunos.
-  Adicione suas regras CSS personalizadas aqui!
-*/
+
+:root {
+  --hotel-primary: #2563eb;
+  --hotel-primary-dark: #1d4ed8;
+  --hotel-dark: #0f172a;
+  --hotel-text: #1e293b;
+  --hotel-muted: #64748b;
+  --hotel-bg: #f8fafc;
+  --hotel-border: #e2e8f0;
+  --hotel-white: #ffffff;
+}
+
+
+body {
+  margin: 0;
+  background: var(--hotel-bg);
+  color: var(--hotel-text);
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+
+
+.navbar.bg-dark {
+  background: var(--hotel-dark) !important;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.15);
+}
+
+.navbar-brand {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.navbar .nav-link {
+  color: #cbd5e1 !important;
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+.navbar .nav-link:hover {
+  color: var(--hotel-white) !important;
+}
+
+
+
+main.container {
+  padding-top: 1rem;
+  padding-bottom: 3rem;
+}
+
+main h1 {
+  color: var(--hotel-dark);
+  font-weight: 700;
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  border: 1px solid var(--hotel-border);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+.card-body {
+  padding: 1.4rem;
+}
+
+.card-title {
+  color: var(--hotel-dark);
+  font-weight: 700;
+}
+
+
+
+.btn-primary {
+  background-color: var(--hotel-primary);
+  border-color: var(--hotel-primary);
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: var(--hotel-primary-dark);
+  border-color: var(--hotel-primary-dark);
+}
+
+.btn-outline-primary {
+  color: var(--hotel-primary);
+  border-color: var(--hotel-primary);
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--hotel-primary);
+  border-color: var(--hotel-primary);
+}
+
+
+
+.form-control {
+  border: 1px solid var(--hotel-border);
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
+}
+
+.form-control:focus {
+  border-color: var(--hotel-primary);
+  box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.12);
+}
+
+
+
+.alert {
+  border-radius: 10px;
+  border-width: 1px;
+}
+
+
+
+.hotel-card {
+  height: 100%;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.hotel-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+}
+
+.hotel-card img {
+  width: 100%;
+  height: 210px;
+  object-fit: cover;
+}
+
+
+
+@media (max-width: 768px) {
+  main.container {
+    padding-top: 0.5rem;
+  }
+
+  main h1 {
+    font-size: 1.7rem;
+  }
+
+  .card-body {
+    padding: 1.1rem;
+  }
+}
+
+
+
+.home-page {
+  padding-bottom: 2rem;
+}
+
+.home-hero {
+  background: linear-gradient(
+    135deg,
+    #0f172a 0%,
+    #1e3a8a 100%
+  );
+  color: var(--hotel-white);
+  border-radius: 20px;
+  padding: 4rem;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+}
+
+.home-hero h1 {
+  color: var(--hotel-white);
+  font-size: 2.8rem;
+  font-weight: 800;
+  margin: 0.7rem 0 1rem;
+}
+
+.home-hero p {
+  max-width: 650px;
+  color: #cbd5e1;
+  font-size: 1.1rem;
+  line-height: 1.7;
+  margin-bottom: 1.8rem;
+}
+
+.home-badge,
+.home-section-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.home-badge {
+  color: #93c5fd;
+}
+
+.home-info .card {
+  max-width: 900px;
+}
+
+.home-section-label {
+  color: var(--hotel-primary);
+}
+
+.home-details {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.home-details div {
+  background: var(--hotel-bg);
+  border: 1px solid var(--hotel-border);
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.home-details span {
+  display: block;
+  color: var(--hotel-muted);
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+}
+
+.home-details strong {
+  color: var(--hotel-dark);
+}
+
+@media (max-width: 768px) {
+  .home-hero {
+    padding: 2.2rem 1.5rem;
+    min-height: auto;
+  }
+
+  .home-hero h1 {
+    font-size: 2rem;
+  }
+
+  .home-details {
+    grid-template-columns: 1fr;
+  }
+}

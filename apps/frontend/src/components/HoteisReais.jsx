@@ -71,7 +71,7 @@ export default function HoteisReais() {
       <div className="row g-4">
         {hoteis.map((hotel) => (
           <div className="col-md-6 col-lg-4" key={hotel.external_id}>
-            <div className="card h-100">
+            <div className="card hotel-card">
               {hotel.imagem_url && (
                 <img
                   src={hotel.imagem_url}
