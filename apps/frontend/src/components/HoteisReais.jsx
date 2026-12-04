@@ -12,7 +12,7 @@ export default function HoteisReais() {
     event.preventDefault()
 
     if (!cidade.trim()) {
-      setErro("Informe uma cidade.")
+      setErro("Informe uma cidade para realizar a busca.")
       return
     }
 
@@ -29,72 +29,114 @@ export default function HoteisReais() {
       setCidadeBuscada(resultado.cidade || cidade.trim())
     } catch (error) {
       setErro(error.message)
+      setCidadeBuscada("")
     } finally {
       setCarregando(false)
     }
   }
 
   return (
-    <div>
-      <form onSubmit={buscarHoteis} className="mb-4">
-        <div className="input-group">
+    <section className="hotels-page">
+      <div className="hotels-header">
+        <span className="home-section-label">HOSPEDAGEM</span>
+
+        <h2>Encontre seu hotel</h2>
+
+        <p>
+          Pesquise hotéis reais por cidade e encontre opções para sua viagem.
+        </p>
+      </div>
+
+      <form onSubmit={buscarHoteis} className="hotel-search">
+        <div className="hotel-search-input">
+          <span>📍</span>
+
           <input
             type="text"
-            className="form-control"
-            placeholder="Digite a cidade"
+            placeholder="Digite uma cidade, como Palmas"
             value={cidade}
             onChange={(event) => setCidade(event.target.value)}
+            aria-label="Cidade"
           />
-
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={carregando}
-          >
-            {carregando ? "Buscando..." : "Buscar"}
-          </button>
         </div>
+
+        <button
+          type="submit"
+          className="btn btn-primary hotel-search-button"
+          disabled={carregando}
+        >
+          {carregando ? "Buscando..." : "Buscar hotéis"}
+        </button>
       </form>
 
       {erro && (
-        <div className="alert alert-danger" role="alert">
+        <div className="alert alert-danger mt-4" role="alert">
           {erro}
         </div>
       )}
 
-      {cidadeBuscada && !erro && (
-        <h2 className="h5 mb-3">
-          Hotéis encontrados em {cidadeBuscada}
-        </h2>
+      {carregando && (
+        <div className="hotel-loading">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Carregando...</span>
+          </div>
+
+          <span>Buscando hotéis...</span>
+        </div>
+      )}
+
+      {!carregando && cidadeBuscada && !erro && (
+        <div className="hotel-results-header">
+          <div>
+            <span className="home-section-label">RESULTADOS</span>
+
+            <h3>Hotéis em {cidadeBuscada}</h3>
+          </div>
+
+          <span className="hotel-count">
+            {hoteis.length} encontrados
+          </span>
+        </div>
       )}
 
       <div className="row g-4">
         {hoteis.map((hotel) => (
-          <div className="col-md-6 col-lg-4" key={hotel.external_id}>
-            <div className="card hotel-card">
-              {hotel.imagem_url && (
-                <img
-                  src={hotel.imagem_url}
-                  className="card-img-top"
-                  alt={hotel.nome || "Hotel"}
-                  style={{ height: "200px", objectFit: "cover" }}
-                />
+          <div className="col-md-6 col-xl-4" key={hotel.external_id}>
+            <article className="card hotel-card">
+              {hotel.imagem_url ? (
+                <div className="hotel-image-wrapper">
+                  <img
+                    src={hotel.imagem_url}
+                    className="hotel-image"
+                    alt={hotel.nome || "Hotel"}
+                  />
+                </div>
+              ) : (
+                <div className="hotel-image-placeholder">
+                  🏨
+                </div>
               )}
 
-              <div className="card-body">
-                <h3 className="h5 card-title">
+              <div className="card-body hotel-card-body">
+                <span className="hotel-source">
+                  HOTEL REAL
+                </span>
+
+                <h3 className="hotel-name">
                   {hotel.nome || "Hotel sem nome"}
                 </h3>
 
                 {hotel.endereco && (
-                  <p className="card-text">
-                    📍 {hotel.endereco}
+                  <p className="hotel-info">
+                    <span>📍</span>
+                    {hotel.endereco}
                   </p>
                 )}
 
                 {hotel.telefone && (
-                  <p className="card-text">
-                    📞 {hotel.telefone}
+                  <p className="hotel-info">
+                    <span>📞</span>
+                    {hotel.telefone}
                   </p>
                 )}
 
@@ -103,22 +145,30 @@ export default function HoteisReais() {
                     href={hotel.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn btn-outline-primary"
+                    className="btn btn-outline-primary hotel-button"
                   >
-                    Visitar site
+                    Ver site
                   </a>
                 )}
               </div>
-            </div>
+            </article>
           </div>
         ))}
       </div>
 
       {!carregando && cidadeBuscada && hoteis.length === 0 && !erro && (
-        <div className="alert alert-warning">
-          Nenhum hotel encontrado para esta cidade.
+        <div className="hotel-empty">
+          <div className="hotel-empty-icon">🏨</div>
+
+          <h3>Nenhum hotel encontrado</h3>
+
+          <p>
+            Não encontramos hotéis para{" "}
+            <strong>{cidadeBuscada}</strong>.
+            Tente pesquisar outra cidade.
+          </p>
         </div>
       )}
-    </div>
+    </section>
   )
 }
