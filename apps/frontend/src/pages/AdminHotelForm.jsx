@@ -29,58 +29,81 @@ export default function AdminHotelForm() {
   }
 
   return (
-    <div>
-      <h1>Novo Hotel</h1>
+    <section className="admin-form-page">
+      <div className="admin-form-header">
+        <span className="home-section-label">ADMINISTRAÇÃO</span>
 
-      <form onSubmit={handleSubmit}>
-        <div className="mb-3">
-          <label className="form-label">
-            Nome do hotel
-          </label>
+        <h1>Novo Hotel</h1>
 
-          <input
-            type="text"
-            className="form-control"
-            placeholder="Digite o nome do hotel"
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            required
-          />
-        </div>
+        <p>
+          Cadastre um novo hotel no sistema.
+        </p>
+      </div>
 
-        <div className="mb-3">
-          <label className="form-label">
-            Cidade
-          </label>
+      <div className="card admin-form-card">
+        <div className="card-body">
+          <div className="admin-form-title">
+            <div className="admin-form-icon">🏨</div>
 
-          <select
-            className="form-select"
-            value={cidadeId}
-            onChange={(e) => setCidadeId(e.target.value)}
-            required
-          >
-            <option value="">
-              Selecione uma cidade
-            </option>
+            <div>
+              <h2>Informações do hotel</h2>
+              <p>Preencha os dados abaixo para cadastrar o hotel.</p>
+            </div>
+          </div>
 
-            {cidades.map((cidade) => (
-              <option
-                key={cidade.id}
-                value={cidade.id}
+          <form onSubmit={handleSubmit}>
+            <div className="mb-4">
+              <label htmlFor="nome-hotel" className="form-label">
+                Nome do hotel
+              </label>
+
+              <input
+                id="nome-hotel"
+                type="text"
+                className="form-control"
+                placeholder="Digite o nome do hotel"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="mb-4">
+              <label htmlFor="cidade-hotel" className="form-label">
+                Cidade
+              </label>
+
+              <select
+                id="cidade-hotel"
+                className="form-select"
+                value={cidadeId}
+                onChange={(e) => setCidadeId(e.target.value)}
+                required
               >
-                {cidade.nome}
-              </option>
-            ))}
-          </select>
-        </div>
+                <option value="">
+                  Selecione uma cidade
+                </option>
 
-        <button
-          type="submit"
-          className="btn btn-primary"
-        >
-          Salvar
-        </button>
-      </form>
-    </div>
+                {cidades.map((cidade) => (
+                  <option
+                    key={cidade.id}
+                    value={cidade.id}
+                  >
+                    {cidade.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary admin-form-button"
+            >
+              Salvar hotel
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
   )
 }
