@@ -320,3 +320,71 @@ main h1 {
     padding: 0.6rem 0.75rem !important;
   }
 }
+
+/* =========================================================
+   LOGIN
+   ========================================================= */
+
+.login-page {
+  min-height: calc(100vh - 150px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--hotel-white);
+  border: 1px solid var(--hotel-border);
+  border-radius: 18px;
+  padding: 2.2rem;
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.08);
+}
+
+.login-header {
+  margin-bottom: 2rem;
+}
+
+.login-header h1 {
+  color: var(--hotel-dark);
+  font-size: 2rem;
+  font-weight: 800;
+  margin: 0.4rem 0 0.6rem;
+}
+
+.login-header p {
+  color: var(--hotel-muted);
+  margin: 0;
+}
+
+.login-card .form-label {
+  color: var(--hotel-dark);
+  font-weight: 600;
+}
+
+.login-card .form-control {
+  min-height: 48px;
+}
+
+.login-button {
+  width: 100%;
+  min-height: 48px;
+  font-size: 1rem;
+}
+
+@media (max-width: 576px) {
+  .login-page {
+    padding: 1rem 0;
+  }
+
+  .login-card {
+    padding: 1.5rem;
+    border-radius: 14px;
+  }
+
+  .login-header h1 {
+    font-size: 1.7rem;
+  }
+}
