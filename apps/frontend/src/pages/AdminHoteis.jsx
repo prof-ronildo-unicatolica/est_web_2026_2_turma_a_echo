@@ -35,12 +35,17 @@ export default function AdminHoteis() {
   }
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-4">
+    <section className="admin-hotels-page">
+      <div className="admin-page-header">
         <div>
-          <h1>Administração de Hotéis</h1>
+          <span className="home-section-label">
+            ADMINISTRAÇÃO
+          </span>
+
+          <h1>Hotéis cadastrados</h1>
+
           <p>
-            Gerencie os hotéis cadastrados no sistema.
+            Gerencie os hotéis disponíveis no sistema.
           </p>
         </div>
 
@@ -48,47 +53,73 @@ export default function AdminHoteis() {
           to="/admin/hoteis/novo"
           className="btn btn-primary"
         >
-          Novo Hotel
+          + Novo Hotel
         </Link>
       </div>
 
-      <div className="card">
+      <div className="card admin-hotels-card">
         <div className="card-body">
-
-          <h5 className="card-title mb-3">
-            Hotéis cadastrados
-          </h5>
+          <div className="admin-card-header">
+            <div>
+              <h2>Lista de hotéis</h2>
+              <span>
+                {hoteis.length}{" "}
+                {hoteis.length === 1 ? "hotel cadastrado" : "hotéis cadastrados"}
+              </span>
+            </div>
+          </div>
 
           {hoteis.length === 0 ? (
-            <p className="text-muted">
-              Nenhum hotel cadastrado.
-            </p>
+            <div className="admin-empty">
+              <div className="admin-empty-icon">🏨</div>
+
+              <h3>Nenhum hotel cadastrado</h3>
+
+              <p>
+                Cadastre um novo hotel para começar.
+              </p>
+
+              <Link
+                to="/admin/hoteis/novo"
+                className="btn btn-primary"
+              >
+                Cadastrar hotel
+              </Link>
+            </div>
           ) : (
             <div className="table-responsive">
-
-              <table className="table table-striped table-hover">
-
+              <table className="table admin-hotels-table align-middle">
                 <thead>
                   <tr>
-                    <th>Nome</th>
+                    <th>Hotel</th>
                     <th>Cidade</th>
-                    <th>Ações</th>
+                    <th className="text-end">Ações</th>
                   </tr>
                 </thead>
 
                 <tbody>
-
                   {hoteis.map((hotel) => (
                     <tr key={hotel.id}>
+                      <td>
+                        <div className="admin-hotel-name">
+                          <span className="admin-hotel-icon">
+                            🏨
+                          </span>
 
-                      <td>{hotel.nome}</td>
-
-                      <td>{hotel.cidade}</td>
+                          <strong>{hotel.nome}</strong>
+                        </div>
+                      </td>
 
                       <td>
+                        <span className="admin-hotel-city">
+                          📍 {hotel.cidade}
+                        </span>
+                      </td>
+
+                      <td className="text-end">
                         <button
                           type="button"
-                          className="btn btn-sm btn-warning me-2"
+                          className="btn btn-sm btn-outline-primary me-2"
                           onClick={() =>
                             alert(
                               "A edição será integrada à API de Hotéis."
@@ -100,7 +131,7 @@ export default function AdminHoteis() {
 
                         <button
                           type="button"
-                          className="btn btn-sm btn-danger"
+                          className="btn btn-sm btn-outline-danger"
                           onClick={() =>
                             excluirHotel(hotel.id)
                           }
@@ -108,19 +139,14 @@ export default function AdminHoteis() {
                           Excluir
                         </button>
                       </td>
-
                     </tr>
                   ))}
-
                 </tbody>
-
               </table>
-
             </div>
           )}
-
         </div>
       </div>
-    </div>
+    </section>
   )
 }
