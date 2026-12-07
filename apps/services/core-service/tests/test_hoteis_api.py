@@ -135,6 +135,22 @@ def test_atualizar_hotel_como_admin(client, admin, hotel):
     assert resposta.json()["estrelas"] == 5
 
 
+def test_atualizar_hotel_com_cidade_inexistente_retorna_404(client, admin, hotel):
+    url = f"{BASE}/{hotel.id}"
+    dados_originais = client.get(url).json()
+
+    resposta = client.put(
+        url,
+        json={"nome": "Hotel X", "cidade_id": str(uuid.uuid4()), "estrelas": 5},
+        headers=admin,
+    )
+
+    assert resposta.status_code == 404
+    consulta = client.get(url)
+    assert consulta.status_code == 200
+    assert consulta.json() == dados_originais
+
+
 def test_excluir_hotel_sem_token_e_bloqueado(client, hotel):
     resposta = client.delete(f"{BASE}/{hotel.id}")
 
