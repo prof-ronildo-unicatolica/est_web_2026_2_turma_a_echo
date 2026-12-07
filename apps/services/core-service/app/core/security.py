@@ -7,20 +7,38 @@ import jwt
 from app.core.config import settings
 
 
+class SenhaInvalidaError(ValueError):
+    pass
+
+
+def _senha_bcrypt_bytes(password: str) -> bytes:
+    try:
+        password_bytes = password.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise SenhaInvalidaError("A senha deve ser texto UTF-8 válido.") from exc
+
+    if not 1 <= len(password_bytes) <= 72:
+        raise SenhaInvalidaError("A senha deve ter entre 1 e 72 bytes em UTF-8.")
+    return password_bytes
+
+
 def hash_password(password: str) -> str:
     """Gera o hash bcrypt de uma senha."""
     return bcrypt.hashpw(
-        password.encode("utf-8"),
+        _senha_bcrypt_bytes(password),
         bcrypt.gensalt(),
     ).decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verifica se a senha informada corresponde ao hash salvo."""
-    return bcrypt.checkpw(
-        plain_password.encode("utf-8"),
-        hashed_password.encode("utf-8"),
-    )
+    try:
+        return bcrypt.checkpw(
+            _senha_bcrypt_bytes(plain_password),
+            hashed_password.encode("utf-8"),
+        )
+    except ValueError:
+        return False
 
 
 def create_access_token(

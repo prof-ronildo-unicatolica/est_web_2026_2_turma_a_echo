@@ -1,6 +1,13 @@
+from collections.abc import Awaitable, Callable
+
 from fastapi import APIRouter, HTTPException, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
 
 from app.api.deps import AdminDep, SessaoDep, UsuarioAtualDep
+from app.core.security import SenhaInvalidaError
 from app.schemas.usuario import (
     LoginRequest,
     RegisterRequest,
@@ -9,7 +16,25 @@ from app.schemas.usuario import (
 )
 from app.services.auth_service import AuthService
 
-router = APIRouter(prefix="/auth", tags=["Auth"])
+
+class AuthRoute(APIRoute):
+    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
+        handler = super().get_route_handler()
+
+        async def handle(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                detail = [
+                    {campo: erro[campo] for campo in ("loc", "msg", "type")}
+                    for erro in exc.errors()
+                ]
+                return JSONResponse(status_code=422, content={"detail": detail})
+
+        return handle
+
+
+router = APIRouter(prefix="/auth", tags=["Auth"], route_class=AuthRoute)
 
 RESPOSTAS_AUTENTICADO = {
     status.HTTP_401_UNAUTHORIZED: {"description": "Token inválido ou expirado"},
@@ -24,11 +49,16 @@ RESPOSTAS_AUTENTICADO = {
     responses={status.HTTP_409_CONFLICT: {"description": "E-mail já cadastrado"}},
 )
 def register(payload: RegisterRequest, db: SessaoDep):
-    usuario = AuthService(db).register(
-        nome=payload.nome,
-        email=payload.email,
-        senha=payload.senha,
-    )
+    try:
+        usuario = AuthService(db).register(
+            nome=payload.nome,
+            email=payload.email,
+            senha=payload.senha,
+        )
+    except SenhaInvalidaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
 
     if usuario is None:
         raise HTTPException(

@@ -117,6 +117,12 @@ Após iniciar o servidor, acesse a documentação interativa oficial do Swagger 
 | `GET` | `/api/v1/hoteis/{id}` | público | Busca um hotel pelo identificador |
 | `POST` / `PUT` / `DELETE` | `/api/v1/hoteis` | admin | Cria, altera e exclui hotéis |
 
+### Senhas de contas existentes
+
+Cadastro e login aceitam senhas de 1 a 72 bytes em UTF-8 e preservam os espaços.
+Os hashes existentes são mantidos. Senhas vazias ou acima do limite que eram aceitas
+anteriormente recebem HTTP 401 e precisam ser redefinidas para voltar a autenticar.
+
 ---
 
 ## Testes e Lint

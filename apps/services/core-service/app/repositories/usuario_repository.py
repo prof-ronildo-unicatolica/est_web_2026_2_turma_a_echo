@@ -1,6 +1,26 @@
+import sqlite3
+
+from psycopg2.errors import UniqueViolation
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.usuario import Usuario
+
+
+class EmailJaCadastradoError(Exception):
+    pass
+
+
+def _violou_unicidade_email(orig: BaseException) -> bool:
+    if isinstance(orig, UniqueViolation):
+        return (
+            orig.diag.table_name == "usuarios"
+            and orig.diag.constraint_name == "usuarios_email_key"
+        )
+    return (
+        isinstance(orig, sqlite3.IntegrityError)
+        and str(orig) == "UNIQUE constraint failed: usuarios.email"
+    )
 
 
 class UsuarioRepository:
@@ -28,7 +48,13 @@ class UsuarioRepository:
         )
 
         self.db.add(usuario)
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            if _violou_unicidade_email(exc.orig):
+                raise EmailJaCadastradoError from exc
+            raise
         self.db.refresh(usuario)
 
         return usuario
