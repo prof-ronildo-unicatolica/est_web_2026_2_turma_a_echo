@@ -1,4 +1,8 @@
+import pytest
+from sqlalchemy.exc import IntegrityError
+
 from app.core.security import decode_access_token, verify_password
+from app.models.usuario import Usuario
 from app.services.auth_service import AuthService
 
 
@@ -22,6 +26,20 @@ def test_register_com_email_existente_retorna_none(db_session):
     )
 
     assert resultado is None
+
+
+def test_register_propaga_outra_falha_de_integridade_e_recupera_sessao(
+    db_session, monkeypatch
+):
+    service = AuthService(db_session)
+    monkeypatch.setattr(service.repository, "email_exists", lambda _: False)
+    db_session.add(Usuario(email="pendente@example.com", senha_hash="hash-ficticio"))
+
+    with pytest.raises(IntegrityError, match=r"NOT NULL.*usuarios\.nome"):
+        service.register("Outro", "cliente@hotel.com", "senha-ficticia")
+
+    assert service.repository.get_by_email("pendente@example.com") is None
+    assert service.register("Nova", "nova@example.com", "senha-ficticia") is not None
 
 
 def test_login_valido_devolve_token_com_email_no_sub(db_session):
