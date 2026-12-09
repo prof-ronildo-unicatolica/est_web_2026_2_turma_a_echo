@@ -125,23 +125,115 @@ anteriormente recebem HTTP 401 e precisam ser redefinidas para voltar a autentic
 
 ---
 
-## Tarifas de temporada (RFO08)
+## Motor de precificação de reservas
 
-`calcular_diarias` recebe, opcionalmente, as tarifas aplicáveis ao hotel em
-`tarifas_temporada`. Cada noite, do check-in até a véspera do checkout, usa o
-preço-base do quarto. Em temporada, o preço-base é multiplicado pelo fator
-vigente naquela data. O subtotal é somado em `Decimal` sem arredondamento por
-diária.
+`app.services.reserva_service.calcular_preco_reserva` recebe os dados da
+estadia, os preços do quarto e dos serviços e as opções selecionadas.
+Devolve um `CalculoPrecoReserva` com a quantidade de noites, os valores
+por componente, os serviços na ordem recebida, o subtotal, o desconto e o
+total. O motor é independente da API e do banco de dados.
 
-`TarifaTemporada` exige datas sem horário e um multiplicador `Decimal` finito
-e maior que zero. O início e o fim são inclusivos e podem coincidir. Como a
-documentação oficial não estabelece precedência, o cálculo rejeita com
-`ValueError` qualquer sobreposição no calendário informado, inclusive quando
-dois períodos compartilham apenas um dia ou a sobreposição fica fora da
-estadia. O tipo `NUMERIC(4,2)` define a precisão da coluna no PostgreSQL.
+| Componente | Regra de cálculo |
+| --- | --- |
+| Diárias (RFO08) | Soma das noites do check-in até a véspera do checkout. Cada noite custa o preço-base do quarto vezes o fator da temporada vigente, ou o preço-base em datas sem temporada. |
+| Adultos extras e crianças (RFO07) | Adultos extras × tarifa do adulto extra × noites. Crianças de 6 a 12 anos × 50% dessa tarifa × noites. A tarifa por hóspede é fixa durante a estadia. |
+| Bebês e capacidade (RFO07) | Bebês de 0 a 5 anos são gratuitos e ficam fora da capacidade de crianças. Há pelo menos um adulto. Os adultos extras fazem parte do total de adultos e os limites informados são aplicados aos respectivos totais. |
+| Early Check-in (RFO09) | Cobrança única de 30% do preço da primeira noite, incluindo o fator de temporada dessa noite. |
+| Late Checkout (RFO09) | Cobrança única de 30% do preço da última noite cobrada, incluindo o fator de temporada dessa noite. Os dois opcionais podem ser selecionados juntos. |
+| Serviços adicionais (UC16) | Preço unitário × quantidade contratada para cada serviço. A quantidade representa a contratação na estadia. |
+| Tipo de tarifa (RFO10) | `Reembolsavel` mantém o subtotal. `Nao Reembolsavel` deduz 10% da soma de diárias, hóspedes, opcionais e serviços. |
 
-Referências da disciplina. [RFO08](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/02_engenharia_software/requisitos_casos_uso.md#2-requisitos-funcionais-obrigat%C3%B3rios-rfo)
-e [modelagem de tarifas de temporada](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/03_arquitetura_tecnica/modelagem_dados_postgres.md#tabela-tarifas_temporada).
+As bases dos dois opcionais, a cobrança por hóspede a cada noite e a
+incidência do desconto sobre todos os componentes são decisões do motor
+para os pontos que a documentação deixa em aberto. O multiplicador de
+temporada incide sobre o preço-base do quarto. O início e o fim da
+temporada são inclusivos e podem coincidir. Na ausência de precedência
+documentada, qualquer sobreposição no calendário informado gera
+`ValueError`, inclusive fora da estadia.
+
+### Valores, validação e arredondamento
+
+Preços são `Decimal` finitos e não negativos. O multiplicador é
+`Decimal` finito e positivo. Datas devem ser `date` sem horário, com
+checkout posterior ao check-in. As quantidades são inteiras e as de serviços
+contratados começam em um. As opções de horário são booleanas. Temporadas
+e serviços são fornecidos como iteráveis dos respectivos objetos de
+domínio. O tipo de tarifa aceita `TipoTarifa` ou os valores textuais da
+modelagem.
+
+O demonstrativo mantém os valores intermediários sem arredondamento a
+centavos. O cálculo usa um contexto local de 64 dígitos significativos e
+rejeita operações intermediárias que perderiam precisão. Depois do desconto,
+aplica `ROUND_HALF_UP` para obter `total` com duas casas. Por exemplo,
+`0.005` vira `0.01`. Um resultado acima de `99.999.999,99` a centavos
+gera `ValueError`, garantindo a faixa de `NUMERIC(10,2)` para o total.
+
+### Exemplos
+
+```python
+from datetime import date
+from decimal import Decimal
+
+from app.services.reserva_service import (
+    ServicoAdicional,
+    TarifaTemporada,
+    TipoTarifa,
+    calcular_preco_reserva,
+)
+
+simples = calcular_preco_reserva(
+    checkin=date(2026, 12, 7),
+    checkout=date(2026, 12, 9),
+    preco_diaria=Decimal("100.00"),
+    quantidade_adultos=1,
+    tarifa_adulto_extra=Decimal("0.00"),
+)
+assert simples.total == Decimal("200.00")
+
+com_opcionais = calcular_preco_reserva(
+    checkin=date(2026, 12, 7),
+    checkout=date(2026, 12, 9),
+    preco_diaria=Decimal("120.00"),
+    quantidade_adultos=2,
+    quantidade_adultos_extras=1,
+    quantidade_criancas=1,
+    quantidade_bebes=1,
+    max_adultos=2,
+    max_criancas=1,
+    tarifa_adulto_extra=Decimal("31.25"),
+    tarifas_temporada=[
+        TarifaTemporada(date(2026, 12, 7), date(2026, 12, 7), Decimal("1.50")),
+        TarifaTemporada(date(2026, 12, 8), date(2026, 12, 8), Decimal("0.80")),
+    ],
+    early_checkin=True,
+    late_checkout=True,
+    servicos_adicionais=[
+        ServicoAdicional("Translado", Decimal("19.99"), 2),
+        ServicoAdicional("Café da manhã", Decimal("15.00"), 1),
+    ],
+    tarifa_tipo=TipoTarifa.NAO_REEMBOLSAVEL,
+)
+assert com_opcionais.subtotal == Decimal("507.53")
+assert com_opcionais.desconto == Decimal("50.753")
+assert com_opcionais.total == Decimal("456.78")
+```
+
+### Integração com reservas
+
+A camada que chama o motor deve buscar os preços e a capacidade do quarto,
+selecionar as temporadas aplicáveis ao hotel, resolver os serviços pelo
+catálogo e informar em `quantidade_adultos_extras` quantos adultos excedem
+a ocupação incluída no preço do quarto. As idades devem chegar classificadas
+nas quantidades de crianças e bebês. Os limites de capacidade são opcionais na função e devem
+ser fornecidos ao precificar um quarto cadastrado. Na persistência,
+`valor_total` recebe `resultado.total`. Cabe à integração preservar os
+identificadores do catálogo e definir como persistir cada item do
+demonstrativo. A confirmação de disponibilidade, a persistência, o
+pagamento e as multas de cancelamento pertencem ao fluxo de reservas.
+
+Requisitos e limites do esquema. [RFO07–RFO10, RNFO07 e UC16](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/02_engenharia_software/requisitos_casos_uso.md)
+· [Modelagem PostgreSQL](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/03_arquitetura_tecnica/modelagem_dados_postgres.md)
+· [Roadmap da Sprint 5](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/01_planejamento_metodologia/roadmap_sprints.md#sprint-5--motor-de-precifica%C3%A7%C3%A3o-aula-06).
 
 ---
 

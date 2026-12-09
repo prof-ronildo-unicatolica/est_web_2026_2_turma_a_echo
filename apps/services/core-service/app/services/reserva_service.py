@@ -1,7 +1,17 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import (
+    ROUND_HALF_UP,
+    Context,
+    Decimal,
+    DecimalException,
+    Inexact,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
+from enum import Enum
 from itertools import pairwise
 
 
@@ -41,6 +51,49 @@ class CalculoHospedes:
     @property
     def subtotal(self) -> Decimal:
         return self.subtotal_adultos_extras + self.subtotal_criancas
+
+
+class TipoTarifa(str, Enum):
+    REEMBOLSAVEL = "Reembolsavel"
+    NAO_REEMBOLSAVEL = "Nao Reembolsavel"
+
+
+@dataclass(frozen=True)
+class ServicoAdicional:
+    nome: str
+    preco_unitario: Decimal
+    quantidade: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.nome, str):
+            raise TypeError("O nome do serviço deve ser texto.")
+        if not self.nome.strip():
+            raise ValueError("O nome do serviço deve ser preenchido.")
+        _validar_valor_monetario(self.preco_unitario, "O preço do serviço")
+        _validar_quantidade(self.quantidade, "A quantidade do serviço")
+        if self.quantidade == 0:
+            raise ValueError("A quantidade do serviço deve ser de pelo menos um.")
+
+
+@dataclass(frozen=True)
+class CalculoServicoAdicional:
+    servico: ServicoAdicional
+    subtotal: Decimal
+
+
+@dataclass(frozen=True)
+class CalculoPrecoReserva:
+    quantidade_diarias: int
+    subtotal_diarias: Decimal
+    subtotal_adultos_extras: Decimal
+    subtotal_criancas: Decimal
+    acrescimo_early_checkin: Decimal
+    acrescimo_late_checkout: Decimal
+    servicos: tuple[CalculoServicoAdicional, ...]
+    subtotal_servicos: Decimal
+    subtotal: Decimal
+    desconto: Decimal
+    total: Decimal
 
 
 def _validar_valor_monetario(valor: Decimal, descricao: str) -> None:
@@ -151,4 +204,147 @@ def calcular_hospedes(
         quantidade_bebes=quantidade_bebes,
         subtotal_adultos_extras=quantidade_adultos_extras * tarifa_adulto_extra,
         subtotal_criancas=quantidade_criancas * tarifa_adulto_extra * Decimal("0.50"),
+    )
+
+
+def calcular_preco_reserva(
+    *,
+    checkin: date,
+    checkout: date,
+    preco_diaria: Decimal,
+    quantidade_adultos: int,
+    tarifa_adulto_extra: Decimal,
+    quantidade_adultos_extras: int = 0,
+    quantidade_criancas: int = 0,
+    quantidade_bebes: int = 0,
+    max_adultos: int | None = None,
+    max_criancas: int | None = None,
+    tarifas_temporada: Iterable[TarifaTemporada] = (),
+    early_checkin: bool = False,
+    late_checkout: bool = False,
+    servicos_adicionais: Iterable[ServicoAdicional] = (),
+    tarifa_tipo: TipoTarifa | str = TipoTarifa.REEMBOLSAVEL,
+) -> CalculoPrecoReserva:
+    """Calcula o demonstrativo da estadia e arredonda somente o total a centavos."""
+    _validar_quantidade(quantidade_adultos, "quantidade_adultos")
+    if quantidade_adultos == 0:
+        raise ValueError("A reserva exige pelo menos um adulto.")
+    for campo, selecionado in (
+        ("early_checkin", early_checkin),
+        ("late_checkout", late_checkout),
+    ):
+        if not isinstance(selecionado, bool):
+            raise TypeError(f"{campo} deve ser booleano.")
+    if not isinstance(tarifa_tipo, str):
+        raise TypeError("tarifa_tipo deve ser texto ou TipoTarifa.")
+    try:
+        tipo = TipoTarifa(tarifa_tipo)
+    except ValueError:
+        raise ValueError(
+            "tarifa_tipo deve ser Reembolsavel ou Nao Reembolsavel."
+        ) from None
+
+    for campo, itens_informados in (
+        ("tarifas_temporada", tarifas_temporada),
+        ("servicos_adicionais", servicos_adicionais),
+    ):
+        if not isinstance(itens_informados, Iterable) or isinstance(
+            itens_informados, (str, bytes, bytearray, Mapping)
+        ):
+            raise TypeError(f"{campo} deve ser um iterável de objetos.")
+
+    tarifas = tuple(tarifas_temporada)
+    if any(not isinstance(tarifa, TarifaTemporada) for tarifa in tarifas):
+        raise TypeError("tarifas_temporada deve conter objetos TarifaTemporada.")
+    servicos = tuple(servicos_adicionais)
+    if any(not isinstance(servico, ServicoAdicional) for servico in servicos):
+        raise TypeError("servicos_adicionais deve conter objetos ServicoAdicional.")
+
+    zero = Decimal("0")
+    taxa_opcional = Decimal("0.30")
+    um_dia = timedelta(days=1)
+    try:
+        with localcontext(
+            Context(
+                prec=64,
+                rounding=ROUND_HALF_UP,
+                traps=[Inexact, InvalidOperation, Overflow],
+            )
+        ) as contexto:
+            diarias = calcular_diarias(
+                checkin, checkout, preco_diaria, tarifas_temporada=tarifas
+            )
+            hospedes = calcular_hospedes(
+                quantidade_adultos=quantidade_adultos,
+                quantidade_adultos_extras=quantidade_adultos_extras,
+                quantidade_criancas=quantidade_criancas,
+                quantidade_bebes=quantidade_bebes,
+                tarifa_adulto_extra=tarifa_adulto_extra,
+                max_adultos=max_adultos,
+                max_criancas=max_criancas,
+            )
+            adultos_extras = (
+                hospedes.subtotal_adultos_extras * diarias.quantidade_diarias
+            )
+            criancas = hospedes.subtotal_criancas * diarias.quantidade_diarias
+
+            early = zero
+            if early_checkin:
+                primeira = calcular_diarias(
+                    checkin, checkin + um_dia, preco_diaria, tarifas_temporada=tarifas
+                )
+                early = primeira.subtotal * taxa_opcional
+            late = zero
+            if late_checkout:
+                ultima = calcular_diarias(
+                    checkout - um_dia, checkout, preco_diaria, tarifas_temporada=tarifas
+                )
+                late = ultima.subtotal * taxa_opcional
+
+            itens = tuple(
+                CalculoServicoAdicional(
+                    servico, servico.preco_unitario * servico.quantidade
+                )
+                for servico in servicos
+            )
+            subtotal_servicos = sum((item.subtotal for item in itens), zero)
+            subtotal = (
+                diarias.subtotal
+                + adultos_extras
+                + criancas
+                + early
+                + late
+                + subtotal_servicos
+            )
+            desconto = (
+                subtotal * Decimal("0.10")
+                if tipo is TipoTarifa.NAO_REEMBOLSAVEL
+                else zero
+            )
+            total_liquido = subtotal - desconto
+            # A partir desse empate, ROUND_HALF_UP ultrapassa 99.999.999,99.
+            if total_liquido >= Decimal("99999999.995"):
+                raise ValueError(
+                    "O total arredondado excede o limite de NUMERIC(10,2)."
+                )
+
+            contexto.traps[Inexact] = False
+            total = total_liquido.quantize(Decimal("0.01"))
+    except DecimalException as erro:
+        raise ValueError(
+            "Os valores excedem a precisão de cálculo da reserva."
+        ) from erro
+
+    return CalculoPrecoReserva(
+        quantidade_diarias=diarias.quantidade_diarias,
+        subtotal_diarias=diarias.subtotal,
+        subtotal_adultos_extras=adultos_extras,
+        subtotal_criancas=criancas,
+        acrescimo_early_checkin=early,
+        acrescimo_late_checkout=late,
+        servicos=itens,
+        subtotal_servicos=subtotal_servicos,
+        subtotal=subtotal,
+        desconto=desconto,
+        total=total,
     )

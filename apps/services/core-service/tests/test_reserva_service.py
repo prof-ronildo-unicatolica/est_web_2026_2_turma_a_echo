@@ -1,12 +1,15 @@
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal, localcontext
 
 import pytest
 
 from app.services.reserva_service import (
+    ServicoAdicional,
     TarifaTemporada,
+    TipoTarifa,
     calcular_diarias,
     calcular_hospedes,
+    calcular_preco_reserva,
 )
 
 
@@ -296,3 +299,249 @@ def test_calcular_hospedes_exige_tarifa_decimal(dados_hospedes):
 
     with pytest.raises(TypeError, match="Decimal"):
         calcular_hospedes(**dados_hospedes)
+
+
+@pytest.fixture
+def dados_reserva():
+    return {
+        "checkin": date(2026, 12, 7),
+        "checkout": date(2026, 12, 9),
+        "preco_diaria": Decimal("120.00"),
+        "quantidade_adultos": 1,
+        "tarifa_adulto_extra": Decimal("0"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("early", "late", "valor_early", "valor_late", "total"),
+    [
+        (False, False, "0", "0", "240.00"),
+        (True, False, "36.00", "0", "276.00"),
+        (False, True, "0", "36.00", "276.00"),
+        (True, True, "36.00", "36.00", "312.00"),
+    ],
+)
+def test_calcular_preco_reserva_cobra_opcionais_uma_vez_cada(
+    dados_reserva, early, late, valor_early, valor_late, total
+):
+    resultado = calcular_preco_reserva(
+        **dados_reserva, early_checkin=early, late_checkout=late
+    )
+
+    assert resultado.acrescimo_early_checkin == Decimal(valor_early)
+    assert resultado.acrescimo_late_checkout == Decimal(valor_late)
+    assert resultado.subtotal_diarias == Decimal("240.00")
+    assert resultado.servicos == ()
+    assert resultado.subtotal_servicos == Decimal("0")
+    assert resultado.desconto == Decimal("0")
+    assert isinstance(resultado.total, Decimal)
+    assert resultado.total == Decimal(total)
+
+
+@pytest.mark.parametrize(
+    ("tipo", "desconto", "total"),
+    [
+        (TipoTarifa.REEMBOLSAVEL, "0", "240.00"),
+        ("Nao Reembolsavel", "24.00", "216.00"),
+    ],
+)
+def test_calcular_preco_reserva_desconta_apenas_tarifa_nao_reembolsavel(
+    dados_reserva, tipo, desconto, total
+):
+    resultado = calcular_preco_reserva(**dados_reserva, tarifa_tipo=tipo)
+
+    assert resultado.subtotal == Decimal("240.00")
+    assert resultado.desconto == Decimal(desconto)
+    assert resultado.total == Decimal(total)
+
+
+def test_calcular_preco_reserva_discrimina_cenario_combinado(dados_reserva):
+    dados_reserva.update(quantidade_adultos=2, tarifa_adulto_extra=Decimal("31.25"))
+    tarifas = (
+        TarifaTemporada(date(2026, 12, dia), date(2026, 12, dia), Decimal(fator))
+        for dia, fator in [(9, "9.00"), (8, "0.80"), (7, "1.50")]
+    )
+    translado = ServicoAdicional("Translado", Decimal("19.99"), 2)
+    cafe = ServicoAdicional("Café da manhã", Decimal("15.005"), 1)
+    resultado = calcular_preco_reserva(
+        **dados_reserva,
+        quantidade_adultos_extras=1,
+        quantidade_criancas=1,
+        quantidade_bebes=3,
+        max_adultos=2,
+        max_criancas=1,
+        tarifas_temporada=tarifas,
+        early_checkin=True,
+        late_checkout=True,
+        servicos_adicionais=iter((translado, cafe)),
+        tarifa_tipo=TipoTarifa.NAO_REEMBOLSAVEL,
+    )
+
+    assert resultado.quantidade_diarias == 2
+    assert resultado.subtotal_diarias == Decimal("276.00")
+    assert resultado.subtotal_adultos_extras == Decimal("62.50")
+    assert resultado.subtotal_criancas == Decimal("31.25")
+    assert resultado.acrescimo_early_checkin == Decimal("54.00")
+    assert resultado.acrescimo_late_checkout == Decimal("28.80")
+    assert [item.servico for item in resultado.servicos] == [translado, cafe]
+    assert [item.subtotal for item in resultado.servicos] == [
+        Decimal("39.98"),
+        Decimal("15.005"),
+    ]
+    assert resultado.subtotal_servicos == Decimal("54.985")
+    assert resultado.subtotal == Decimal("507.535")
+    assert resultado.desconto == Decimal("50.7535")
+    assert resultado.total == Decimal("456.78")
+
+
+def test_calcular_preco_reserva_usa_a_mesma_noite_para_os_dois_opcionais(dados_reserva):
+    dados_reserva["checkout"] = date(2026, 12, 8)
+    tarifa = TarifaTemporada(date(2026, 12, 7), date(2026, 12, 7), Decimal("1.50"))
+
+    resultado = calcular_preco_reserva(
+        **dados_reserva,
+        tarifas_temporada=[tarifa],
+        early_checkin=True,
+        late_checkout=True,
+    )
+
+    assert resultado.acrescimo_early_checkin == Decimal("54.00")
+    assert resultado.acrescimo_late_checkout == Decimal("54.00")
+    assert resultado.total == Decimal("288.00")
+
+
+@pytest.mark.parametrize(
+    ("valor", "total"),
+    [
+        ("0", "0.00"),
+        ("0.0049", "0.00"),
+        ("0.005", "0.01"),
+        ("0.004999999999999999999999999999999", "0.00"),
+        ("99999999.99", "99999999.99"),
+        ("99999999.994", "99999999.99"),
+    ],
+)
+def test_calcular_preco_reserva_arredonda_o_total_uma_vez(dados_reserva, valor, total):
+    dados_reserva.update(checkout=date(2026, 12, 8), preco_diaria=Decimal(valor))
+
+    with localcontext() as contexto:
+        contexto.prec = 4
+        contexto.rounding = ROUND_DOWN
+        resultado = calcular_preco_reserva(**dados_reserva)
+        assert contexto.prec == 4
+        assert contexto.rounding == ROUND_DOWN
+
+    assert resultado.subtotal == Decimal(valor)
+    assert resultado.total == Decimal(total)
+    assert resultado.total.as_tuple().exponent == -2
+
+
+def test_calcular_preco_reserva_soma_fracoes_de_centavo_antes_de_arredondar(
+    dados_reserva,
+):
+    dados_reserva["preco_diaria"] = Decimal("0.002")
+    servico = ServicoAdicional("Serviço", Decimal("0.002"), 1)
+    resultado = calcular_preco_reserva(**dados_reserva, servicos_adicionais=[servico])
+
+    assert resultado.subtotal_diarias == Decimal("0.004")
+    assert resultado.subtotal == Decimal("0.006")
+    assert resultado.total == Decimal("0.01")
+
+
+@pytest.mark.parametrize("valor", ["99999999.995", "100000000", "1E+999999"])
+def test_calcular_preco_reserva_recusa_total_fora_do_numeric(dados_reserva, valor):
+    dados_reserva.update(checkout=date(2026, 12, 8), preco_diaria=Decimal(valor))
+    with pytest.raises(ValueError, match=r"NUMERIC\(10,2\)"):
+        calcular_preco_reserva(**dados_reserva)
+
+
+def test_calcular_preco_reserva_valida_o_limite_apos_o_desconto(dados_reserva):
+    dados_reserva["preco_diaria"] = Decimal("55000000")
+    resultado = calcular_preco_reserva(
+        **dados_reserva, tarifa_tipo=TipoTarifa.NAO_REEMBOLSAVEL
+    )
+
+    assert resultado.subtotal == Decimal("110000000")
+    assert resultado.total == Decimal("99000000.00")
+
+
+@pytest.mark.parametrize("valor", ["1E+1000000", "0.1" + "2" * 64])
+def test_calcular_preco_reserva_recusa_aritmetica_fora_da_precisao(
+    dados_reserva, valor
+):
+    dados_reserva["preco_diaria"] = Decimal(valor)
+    with pytest.raises(ValueError, match="precisão"):
+        calcular_preco_reserva(**dados_reserva)
+
+
+@pytest.mark.parametrize(
+    ("alteracoes", "erro", "mensagem"),
+    [
+        ({"quantidade_adultos": 0}, ValueError, "pelo menos um adulto"),
+        ({"quantidade_adultos": True}, TypeError, "quantidade_adultos"),
+        ({"quantidade_adultos": -1}, ValueError, "quantidade_adultos"),
+        ({"quantidade_adultos_extras": 2}, ValueError, "quantidade_adultos_extras"),
+        ({"quantidade_bebes": -1}, ValueError, "quantidade_bebes"),
+        ({"quantidade_criancas": 1, "max_criancas": 0}, ValueError, "max_criancas"),
+        ({"max_adultos": 0}, ValueError, "max_adultos"),
+        ({"tarifa_adulto_extra": Decimal("NaN")}, ValueError, "finito"),
+        ({"preco_diaria": 120.0}, TypeError, "Decimal"),
+        ({"checkout": date(2026, 12, 7)}, ValueError, "posterior"),
+        ({"checkin": datetime(2026, 12, 7)}, TypeError, "datas"),
+        ({"early_checkin": 1}, TypeError, "early_checkin"),
+        ({"late_checkout": "false"}, TypeError, "late_checkout"),
+        ({"tarifa_tipo": None}, TypeError, "tarifa_tipo"),
+        ({"tarifa_tipo": "Promocional"}, ValueError, "tarifa_tipo"),
+        ({"tarifas_temporada": [object()]}, TypeError, "TarifaTemporada"),
+        ({"tarifas_temporada": None}, TypeError, "tarifas_temporada"),
+        ({"tarifas_temporada": ""}, TypeError, "tarifas_temporada"),
+        ({"tarifas_temporada": {}}, TypeError, "tarifas_temporada"),
+        ({"servicos_adicionais": [{"quantidade": 2}]}, TypeError, "ServicoAdicional"),
+        ({"servicos_adicionais": None}, TypeError, "servicos_adicionais"),
+        ({"servicos_adicionais": b""}, TypeError, "servicos_adicionais"),
+        ({"servicos_adicionais": {}}, TypeError, "servicos_adicionais"),
+    ],
+)
+def test_calcular_preco_reserva_recusa_entrada_invalida(
+    dados_reserva, alteracoes, erro, mensagem
+):
+    dados_reserva.update(alteracoes)
+    with pytest.raises(erro, match=mensagem):
+        calcular_preco_reserva(**dados_reserva)
+
+
+def test_calcular_preco_reserva_recusa_sobreposicao_de_temporadas(dados_reserva):
+    tarifa = TarifaTemporada(date(2026, 12, 7), date(2026, 12, 7), Decimal("1.50"))
+
+    with pytest.raises(ValueError, match="sobrepostas"):
+        calcular_preco_reserva(**dados_reserva, tarifas_temporada=[tarifa, tarifa])
+
+
+def test_calcular_preco_reserva_aceita_servico_gratuito(dados_reserva):
+    servico = ServicoAdicional("Berço", Decimal("0"), 1)
+    resultado = calcular_preco_reserva(**dados_reserva, servicos_adicionais=[servico])
+
+    assert resultado.servicos[0].subtotal == Decimal("0")
+    assert resultado.total == Decimal("240.00")
+
+
+@pytest.mark.parametrize(
+    ("argumento", "valor", "erro", "mensagem"),
+    [
+        ("nome", None, TypeError, "nome"),
+        ("nome", " ", ValueError, "nome"),
+        ("preco_unitario", 2.50, TypeError, "Decimal"),
+        ("preco_unitario", Decimal("-0.01"), ValueError, "não negativo"),
+        ("preco_unitario", Decimal("NaN"), ValueError, "finito"),
+        ("preco_unitario", Decimal("Infinity"), ValueError, "finito"),
+        ("quantidade", False, TypeError, "quantidade"),
+        ("quantidade", 1.5, TypeError, "quantidade"),
+        ("quantidade", 0, ValueError, "quantidade"),
+        ("quantidade", -1, ValueError, "quantidade"),
+    ],
+)
+def test_servico_adicional_recusa_entrada_invalida(argumento, valor, erro, mensagem):
+    dados = {"nome": "Serviço", "preco_unitario": Decimal("10.00"), "quantidade": 1}
+    dados[argumento] = valor
+    with pytest.raises(erro, match=mensagem):
+        ServicoAdicional(**dados)
