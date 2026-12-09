@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { apiDelete, apiGet } from "../services/api"
 
 export default function AdminHoteis() {
+  const navigate = useNavigate()
   const [hoteis, setHoteis] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erroListagem, setErroListagem] = useState("")
@@ -10,10 +11,36 @@ export default function AdminHoteis() {
   const [excluindoId, setExcluindoId] = useState(null)
 
   useEffect(() => {
-    apiGet("/hoteis")
-      .then(setHoteis)
-      .catch((error) => setErroListagem(error.message))
-      .finally(() => setCarregando(false))
+    let ativo = true
+
+    async function carregarHoteis() {
+      setErroListagem("")
+      setCarregando(true)
+
+      try {
+        const dados = await apiGet("/hoteis")
+
+        if (ativo) {
+          setHoteis(dados)
+        }
+      } catch (error) {
+        if (ativo) {
+          setErroListagem(
+            error.message || "Não foi possível carregar os hotéis."
+          )
+        }
+      } finally {
+        if (ativo) {
+          setCarregando(false)
+        }
+      }
+    }
+
+    carregarHoteis()
+
+    return () => {
+      ativo = false
+    }
   }, [])
 
   async function excluirHotel(hotel) {
@@ -32,7 +59,9 @@ export default function AdminHoteis() {
       await apiDelete(`/hoteis/${hotel.id}`)
       setHoteis((atuais) => atuais.filter((item) => item.id !== hotel.id))
     } catch (error) {
-      setErroExclusao(error.message)
+      setErroExclusao(
+        error.message || "Não foi possível excluir o hotel."
+      )
     } finally {
       setExcluindoId(null)
     }
@@ -40,7 +69,7 @@ export default function AdminHoteis() {
 
   function conteudo() {
     if (carregando) {
-      return <p className="text-muted mb-0">Carregando hotéis...</p>
+      return <p className="text-muted mb-0" role="status">Carregando hotéis...</p>
     }
 
     if (erroListagem) {
@@ -63,9 +92,7 @@ export default function AdminHoteis() {
               <th scope="col">Nome</th>
               <th scope="col">Cidade</th>
               <th scope="col">Estrelas</th>
-              <th scope="col" className="text-end">
-                Ações
-              </th>
+              <th scope="col" className="text-end">Ações</th>
             </tr>
           </thead>
 
@@ -73,11 +100,23 @@ export default function AdminHoteis() {
             {hoteis.map((hotel) => (
               <tr key={hotel.id}>
                 <td>{hotel.nome}</td>
-                <td>{hotel.cidade.nome}</td>
+                <td>{hotel.cidade?.nome || "—"}</td>
                 <td aria-label={`${hotel.estrelas} estrelas`}>
                   {"★".repeat(hotel.estrelas)}
+                  {"☆".repeat(5 - hotel.estrelas)}
+                  {" "}({hotel.estrelas})
                 </td>
                 <td className="text-end">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-warning me-2"
+                    onClick={() =>
+                      navigate(`/admin/hoteis/${hotel.id}/editar`)
+                    }
+                  >
+                    Editar
+                  </button>
+
                   <button
                     type="button"
                     className="btn btn-sm btn-danger"

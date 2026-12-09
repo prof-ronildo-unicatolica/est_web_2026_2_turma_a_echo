@@ -1,7 +1,6 @@
 // Em desenvolvimento o Vite repassa /api para o backend (vite.config.js) e, no
-// Docker, o nginx faz o mesmo: o caminho relativo funciona nos dois e dispensa
-// CORS. VITE_API_URL permite apontar para outro host quando for preciso.
-const API_URL = import.meta.env.VITE_API_URL ?? "/api/v1"
+// Docker, o nginx faz o mesmo. VITE_API_URL permite configurar outro host.
+const API_URL = import.meta.env?.VITE_API_URL ?? "/api/v1"
 
 const ERRO_PADRAO = "Erro ao acessar a API"
 
@@ -17,7 +16,10 @@ function getHeaders() {
 }
 
 async function lerCorpo(response) {
-  // 204 No Content (ex.: DELETE) nao tem corpo; response.json() lancaria.
+  if (response.status === 204) {
+    return null
+  }
+
   const texto = await response.text()
 
   if (!texto) {
@@ -27,7 +29,6 @@ async function lerCorpo(response) {
   try {
     return JSON.parse(texto)
   } catch {
-    // Erro 500 do servidor costuma vir como texto puro.
     return { detail: texto }
   }
 }
@@ -39,7 +40,6 @@ function mensagemDeErro(data) {
     return detail
   }
 
-  // 422 do FastAPI: lista de erros de validacao, um por campo.
   if (Array.isArray(detail)) {
     return detail.map((erro) => erro.msg).join("; ")
   }
