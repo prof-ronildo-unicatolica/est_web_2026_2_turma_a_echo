@@ -5,12 +5,14 @@ import { apiDelete, apiGet } from "../services/api"
 export default function AdminHoteis() {
   const [hoteis, setHoteis] = useState([])
   const [carregando, setCarregando] = useState(true)
-  const [erro, setErro] = useState("")
+  const [erroListagem, setErroListagem] = useState("")
+  const [erroExclusao, setErroExclusao] = useState("")
+  const [excluindoId, setExcluindoId] = useState(null)
 
   useEffect(() => {
     apiGet("/hoteis")
       .then(setHoteis)
-      .catch((error) => setErro(error.message))
+      .catch((error) => setErroListagem(error.message))
       .finally(() => setCarregando(false))
   }, [])
 
@@ -23,17 +25,30 @@ export default function AdminHoteis() {
       return
     }
 
+    setErroExclusao("")
+    setExcluindoId(hotel.id)
+
     try {
       await apiDelete(`/hoteis/${hotel.id}`)
       setHoteis((atuais) => atuais.filter((item) => item.id !== hotel.id))
     } catch (error) {
-      setErro(error.message)
+      setErroExclusao(error.message)
+    } finally {
+      setExcluindoId(null)
     }
   }
 
   function conteudo() {
     if (carregando) {
       return <p className="text-muted mb-0">Carregando hotéis...</p>
+    }
+
+    if (erroListagem) {
+      return (
+        <p className="text-danger mb-0" role="alert">
+          Não foi possível carregar os hotéis. {erroListagem}
+        </p>
+      )
     }
 
     if (hoteis.length === 0) {
@@ -67,8 +82,9 @@ export default function AdminHoteis() {
                     type="button"
                     className="btn btn-sm btn-danger"
                     onClick={() => excluirHotel(hotel)}
+                    disabled={excluindoId !== null}
                   >
-                    Excluir
+                    {excluindoId === hotel.id ? "Excluindo..." : "Excluir"}
                   </button>
                 </td>
               </tr>
@@ -92,9 +108,9 @@ export default function AdminHoteis() {
         </Link>
       </div>
 
-      {erro && (
+      {erroExclusao && (
         <div className="alert alert-danger" role="alert">
-          {erro}
+          Não foi possível excluir o hotel. {erroExclusao}
         </div>
       )}
 
