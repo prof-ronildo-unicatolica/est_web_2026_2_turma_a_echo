@@ -1,7 +1,9 @@
 import uuid
 
 from sqlalchemy.orm import Session
+
 from app.models.hotel import Cidade
+
 
 class CidadeRepository:
     def __init__(self, db: Session):

@@ -6,7 +6,6 @@ from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.repositories.usuario_repository import UsuarioRepository
 
-
 bearer_scheme = HTTPBearer(
     description="Use o token retornado por POST /auth/login"
 )
