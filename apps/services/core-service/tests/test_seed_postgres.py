@@ -1,3 +1,5 @@
+import pytest
+
 from app.core.config import settings
 from app.core.security import verify_password
 from app.core.seed_postgres import (
@@ -58,3 +60,48 @@ def test_cidade_cadastrada_antes_do_seed_nao_impede_os_hoteis(db_session):
     fortaleza = db_session.query(Cidade).filter(Cidade.nome == "Fortaleza").one()
     nomes = sorted(hotel.nome for hotel in fortaleza.hoteis)
     assert nomes == sorted(nome for nome, _ in CIDADES_E_HOTEIS["Fortaleza"])
+
+
+def test_seed_preserva_hotel_existente_e_cria_os_demais(db_session):
+    fortaleza = Cidade(nome="Fortaleza")
+    db_session.add(fortaleza)
+    db_session.flush()
+
+    hotel_existente = Hotel(
+        nome="Hotel Resort",
+        cidade_id=fortaleza.id,
+        estrelas=5,
+    )
+    db_session.add(hotel_existente)
+    db_session.commit()
+
+    assert seed_cidades_e_hoteis(db_session) == TOTAL_HOTEIS - 1
+
+    hotel_preservado = (
+        db_session.query(Hotel)
+        .filter(
+            Hotel.nome == "Hotel Resort",
+            Hotel.cidade_id == fortaleza.id,
+        )
+        .one()
+    )
+
+    assert hotel_preservado.id == hotel_existente.id
+    assert hotel_preservado.estrelas == 5
+    assert db_session.query(Hotel).count() == TOTAL_HOTEIS
+
+
+def test_seed_cidades_e_hoteis_faz_rollback_em_caso_de_erro(
+    db_session, monkeypatch
+):
+    def falhar_commit():
+        raise RuntimeError("Falha simulada durante o commit")
+
+    monkeypatch.setattr(db_session, "commit", falhar_commit)
+
+
+    with pytest.raises(RuntimeError, match="Falha simulada"):
+        seed_cidades_e_hoteis(db_session)
+
+    assert db_session.query(Cidade).count() == 0
+    assert db_session.query(Hotel).count() == 0
