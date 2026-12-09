@@ -1,9 +1,9 @@
 import uuid
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.hotel import Cidade, Hotel
+
 
 
 class CidadeRepository:
@@ -43,23 +43,3 @@ class CidadeRepository:
 
     def get_by_nome(self, nome: str) -> Cidade | None:
         return self.db.query(Cidade).filter(Cidade.nome == nome).first()
-
-    def get_by_nome_case_insensitive(self, nome: str) -> Cidade | None:
-        nome_limpo = nome.strip().lower()
-        return (
-            self.db.query(Cidade)
-            .filter(func.lower(Cidade.nome) == nome_limpo)
-            .first()
-        )
-
-    def count_hoteis(self, cidade_id: uuid.UUID) -> int:
-        total = (
-            self.db.query(func.count(Hotel.id))
-            .filter(Hotel.cidade_id == cidade_id)
-            .scalar()
-        )
-        return int(total or 0)
-
-    def delete(self, cidade: Cidade) -> None:
-        self.db.delete(cidade)
-        self.db.commit()

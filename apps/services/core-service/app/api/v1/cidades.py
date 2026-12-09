@@ -1,6 +1,7 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import Annotated
 
 from app.core.database import get_db
 from app.schemas.hotel import CidadeCreateSchema, CidadeResponseSchema

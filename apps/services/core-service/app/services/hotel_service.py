@@ -68,9 +68,6 @@ class HotelService:
     ) -> Hotel:
         hotel = self.buscar_por_id(hotel_id)
 
-        if nome is not None:
-            hotel.nome = nome.strip()
-
         if cidade_id is not None:
             cidade = self.cidade_repository.get_by_id(cidade_id)
 
@@ -80,6 +77,9 @@ class HotelService:
                 )
 
             hotel.cidade_id = cidade_id
+
+        if nome is not None:
+            hotel.nome = nome.strip()
 
         if estrelas is not None:
             hotel.estrelas = estrelas
