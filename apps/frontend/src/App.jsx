@@ -52,6 +52,15 @@ function App() {
               </AdminRoute>
             }
           />
+
+          <Route
+            path="/admin/hoteis/:id/editar"
+            element={
+              <AdminRoute>
+                <AdminHotelForm />
+              </AdminRoute>
+            }
+          />
         </Routes>
       </main>
     </BrowserRouter>
