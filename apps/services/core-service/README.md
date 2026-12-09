@@ -125,6 +125,26 @@ anteriormente recebem HTTP 401 e precisam ser redefinidas para voltar a autentic
 
 ---
 
+## Tarifas de temporada (RFO08)
+
+`calcular_diarias` recebe, opcionalmente, as tarifas aplicáveis ao hotel em
+`tarifas_temporada`. Cada noite, do check-in até a véspera do checkout, usa o
+preço-base do quarto. Em temporada, o preço-base é multiplicado pelo fator
+vigente naquela data. O subtotal é somado em `Decimal` sem arredondamento por
+diária.
+
+`TarifaTemporada` exige datas sem horário e um multiplicador `Decimal` finito
+e maior que zero. O início e o fim são inclusivos e podem coincidir. Como a
+documentação oficial não estabelece precedência, o cálculo rejeita com
+`ValueError` qualquer sobreposição no calendário informado, inclusive quando
+dois períodos compartilham apenas um dia ou a sobreposição fica fora da
+estadia. O tipo `NUMERIC(4,2)` define a precisão da coluna no PostgreSQL.
+
+Referências da disciplina. [RFO08](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/02_engenharia_software/requisitos_casos_uso.md#2-requisitos-funcionais-obrigat%C3%B3rios-rfo)
+e [modelagem de tarifas de temporada](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/03_arquitetura_tecnica/modelagem_dados_postgres.md#tabela-tarifas_temporada).
+
+---
+
 ## Testes e Lint
 
 Os testes usam SQLite em memória e dublês para MongoDB e RabbitMQ: não precisam de nenhum serviço externo em execução.

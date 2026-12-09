@@ -3,7 +3,11 @@ from decimal import Decimal
 
 import pytest
 
-from app.services.reserva_service import calcular_diarias, calcular_hospedes
+from app.services.reserva_service import (
+    TarifaTemporada,
+    calcular_diarias,
+    calcular_hospedes,
+)
 
 
 @pytest.mark.parametrize(
@@ -55,6 +59,129 @@ def test_calcular_diarias_recusa_preco_negativo_ou_nao_finito(preco):
 def test_calcular_diarias_recusa_preco_que_nao_seja_decimal(preco):
     with pytest.raises(TypeError, match="Decimal"):
         calcular_diarias(date(2026, 12, 7), date(2026, 12, 8), preco)
+
+
+def test_calcular_diarias_atravessa_temporadas_e_datas_com_tarifa_padrao():
+    tarifas = [
+        TarifaTemporada(date(2027, 1, 3), date(2027, 1, 4), Decimal("0.80")),
+        TarifaTemporada(date(2026, 12, 28), date(2026, 12, 30), Decimal("1.50")),
+        TarifaTemporada(date(2027, 1, 1), date(2027, 1, 1), Decimal("1.25")),
+    ]
+
+    resultado = calcular_diarias(
+        date(2026, 12, 29),
+        date(2027, 1, 4),
+        Decimal("99.99"),
+        tarifas_temporada=tarifas,
+    )
+
+    assert resultado.quantidade_diarias == 6
+    assert isinstance(resultado.subtotal, Decimal)
+    assert resultado.subtotal == Decimal("704.9295")
+
+
+@pytest.mark.parametrize(
+    ("inicio", "fim", "subtotal"),
+    [
+        (date(2026, 12, 6), date(2026, 12, 6), Decimal("100.00")),
+        (date(2026, 12, 7), date(2026, 12, 7), Decimal("150.00")),
+        (date(2026, 12, 8), date(2026, 12, 8), Decimal("100.00")),
+    ],
+)
+def test_calcular_diarias_aplica_temporada_de_um_dia_apenas_na_diaria_cobrada(
+    inicio, fim, subtotal
+):
+    resultado = calcular_diarias(
+        date(2026, 12, 7),
+        date(2026, 12, 8),
+        Decimal("100.00"),
+        tarifas_temporada=[TarifaTemporada(inicio, fim, Decimal("1.50"))],
+    )
+
+    assert resultado.quantidade_diarias == 1
+    assert resultado.subtotal == subtotal
+
+
+def test_calcular_diarias_aceita_temporadas_em_dias_consecutivos():
+    tarifas = [
+        TarifaTemporada(date(2026, 12, 6), date(2026, 12, 6), Decimal("1.50")),
+        TarifaTemporada(date(2026, 12, 7), date(2026, 12, 7), Decimal("0.80")),
+        TarifaTemporada(date(2026, 12, 8), date(2026, 12, 8), Decimal("1.25")),
+    ]
+
+    resultado = calcular_diarias(
+        date(2026, 12, 7),
+        date(2026, 12, 9),
+        Decimal("100.00"),
+        tarifas_temporada=tarifas,
+    )
+
+    assert resultado.subtotal == Decimal("205.00")
+
+
+@pytest.mark.parametrize(
+    ("inicio", "fim"),
+    [(9, 11), (8, 8), (7, 9)],
+    ids=["limite-inclusivo", "contida", "duplicada"],
+)
+def test_calcular_diarias_recusa_tarifas_sobrepostas(inicio, fim):
+    tarifas = [
+        TarifaTemporada(date(2026, 12, inicio), date(2026, 12, fim), Decimal("1.25")),
+        TarifaTemporada(date(2026, 12, 7), date(2026, 12, 9), Decimal("1.50")),
+    ]
+
+    with pytest.raises(ValueError, match="sobrepostas"):
+        calcular_diarias(
+            date(2026, 12, 7),
+            date(2026, 12, 11),
+            Decimal("100.00"),
+            tarifas_temporada=tarifas,
+        )
+
+
+def test_calcular_diarias_recusa_calendario_sobreposto_fora_da_estadia():
+    tarifa = TarifaTemporada(date(2026, 12, 8), date(2026, 12, 9), Decimal("1.50"))
+
+    with pytest.raises(ValueError, match="sobrepostas"):
+        calcular_diarias(
+            date(2026, 12, 7),
+            date(2026, 12, 8),
+            Decimal("100.00"),
+            tarifas_temporada=[tarifa, tarifa],
+        )
+
+
+@pytest.mark.parametrize(
+    "multiplicador", ["0", "-0.01", "NaN", "sNaN", "Infinity", "-Infinity"]
+)
+def test_tarifa_temporada_exige_multiplicador_finito_e_positivo(multiplicador):
+    with pytest.raises(ValueError, match="multiplicador"):
+        TarifaTemporada(date(2026, 12, 7), date(2026, 12, 8), Decimal(multiplicador))
+
+
+@pytest.mark.parametrize("multiplicador", [1.5, 1, "1.50", True])
+def test_tarifa_temporada_exige_multiplicador_decimal(multiplicador):
+    with pytest.raises(TypeError, match="Decimal"):
+        TarifaTemporada(date(2026, 12, 7), date(2026, 12, 8), multiplicador)
+
+
+@pytest.mark.parametrize(
+    ("inicio", "fim"),
+    [
+        ("2026-12-07", date(2026, 12, 8)),
+        (date(2026, 12, 7), None),
+        (datetime(2026, 12, 7, 14), date(2026, 12, 8)),
+        (date(2026, 12, 7), datetime(2026, 12, 8, 12)),
+    ],
+)
+def test_tarifa_temporada_exige_datas_sem_horario(inicio, fim):
+    with pytest.raises(TypeError, match="datas"):
+        TarifaTemporada(inicio, fim, Decimal("1.50"))
+
+
+def test_tarifa_temporada_recusa_intervalo_invertido():
+    with pytest.raises(ValueError, match="data_fim"):
+        TarifaTemporada(date(2026, 12, 8), date(2026, 12, 7), Decimal("1.50"))
 
 
 @pytest.fixture
@@ -132,7 +259,9 @@ def test_calcular_hospedes_recusa_quantidades_e_limites_invalidos(
 @pytest.mark.parametrize(
     ("campo", "valor"), [("quantidade_criancas", 1.5), ("quantidade_bebes", "2")]
 )
-def test_calcular_hospedes_recusa_quantidades_nao_inteiras(dados_hospedes, campo, valor):
+def test_calcular_hospedes_recusa_quantidades_nao_inteiras(
+    dados_hospedes, campo, valor
+):
     dados_hospedes[campo] = valor
 
     with pytest.raises(TypeError, match=campo):
