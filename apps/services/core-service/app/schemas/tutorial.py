@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProfessorBaseSchema(BaseModel):
@@ -60,10 +60,17 @@ class ProfessorCreateSchema(BaseModel):
 class DisciplinaCreateSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    nome: str
+    nome: str = Field(min_length=1)
     ano: int
     semestre: int
     professor_id: Any = "bed023d2-c85c-4973-9c3d-79d77a5519f1"
+
+    @field_validator("nome", mode="before")
+    @classmethod
+    def normalizar_nome(cls, valor: Any) -> Any:
+        if isinstance(valor, str):
+            return valor.strip()
+        return valor
 
 
 class DisciplinaResponseSimpleSchema(BaseModel):
