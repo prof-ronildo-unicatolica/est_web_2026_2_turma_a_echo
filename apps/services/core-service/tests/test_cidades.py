@@ -1,4 +1,4 @@
-from app.models.hotel import Cidade
+from app.models.hotel import Cidade, Hotel
 
 BASE = "/api/v1/cidades"
 
@@ -67,3 +67,44 @@ def test_listar_cidades_retorna_ordem_alfabetica(client, db_session):
         "Quixada",
         "Sobral",
     ]
+
+
+def test_listar_cidades_retorna_hoteis_resumidos(client, db_session):
+    cidade = Cidade(nome="Quixada")
+    db_session.add(cidade)
+    db_session.flush()
+
+    db_session.add_all(
+        [
+            Hotel(
+                nome="Hotel Central",
+                cidade_id=cidade.id,
+                estrelas=4,
+            ),
+            Hotel(
+                nome="Hotel Sertao",
+                cidade_id=cidade.id,
+                estrelas=3,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    response = client.get(BASE)
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert len(body) == 1
+    assert body[0]["nome"] == "Quixada"
+    assert len(body[0]["hoteis"]) == 2
+
+    hoteis = {hotel["nome"]: hotel for hotel in body[0]["hoteis"]}
+
+    assert hoteis["Hotel Central"]["estrelas"] == 4
+    assert hoteis["Hotel Sertao"]["estrelas"] == 3
+
+    for hotel in body[0]["hoteis"]:
+        assert set(hotel) == {"id", "nome", "estrelas"}
+        assert "cidade" not in hotel

@@ -156,3 +156,61 @@ def test_buscar_hotel_por_id_com_cidade_carregada(db_session):
     assert hotel.nome == "Hotel Quixada"
     assert "cidade" not in inspect(hotel).unloaded
     assert hotel.cidade.nome == "Quixada"
+
+
+def test_listar_cidades_com_hoteis_carrega_relacionamentos(db_session):
+    cidade = Cidade(nome="Fortaleza")
+    db_session.add(cidade)
+    db_session.flush()
+
+    db_session.add(
+        Hotel(
+            nome="Hotel Beira Mar",
+            cidade_id=cidade.id,
+            estrelas=5,
+        )
+    )
+    db_session.commit()
+    db_session.expire_all()
+
+    repo = CidadeRepository(db_session)
+    cidades = repo.list_with_hoteis()
+
+    assert len(cidades) == 1
+    cidade_retornada = cidades[0]
+
+    assert "hoteis" not in inspect(cidade_retornada).unloaded
+    assert len(cidade_retornada.hoteis) == 1
+
+    hotel = cidade_retornada.hoteis[0]
+    assert hotel.nome == "Hotel Beira Mar"
+    assert "cidade" not in inspect(hotel).unloaded
+    assert hotel.cidade.nome == "Fortaleza"
+
+
+def test_buscar_cidade_com_hoteis_carrega_relacionamentos(db_session):
+    cidade = Cidade(nome="Sobral")
+    db_session.add(cidade)
+    db_session.flush()
+
+    db_session.add(
+        Hotel(
+            nome="Hotel Sobral",
+            cidade_id=cidade.id,
+            estrelas=4,
+        )
+    )
+    db_session.commit()
+    cidade_id = cidade.id
+    db_session.expire_all()
+
+    repo = CidadeRepository(db_session)
+    cidade_retornada = repo.get_with_hoteis(cidade_id)
+
+    assert cidade_retornada is not None
+    assert "hoteis" not in inspect(cidade_retornada).unloaded
+    assert len(cidade_retornada.hoteis) == 1
+
+    hotel = cidade_retornada.hoteis[0]
+    assert "cidade" not in inspect(hotel).unloaded
+    assert hotel.cidade.nome == "Sobral"

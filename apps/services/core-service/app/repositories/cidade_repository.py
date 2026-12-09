@@ -1,9 +1,9 @@
 import uuid
+from typing import List
 
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.hotel import Cidade, Hotel
-
 
 
 class CidadeRepository:
@@ -22,7 +22,7 @@ class CidadeRepository:
     def list(self) -> list[Cidade]:
         return self.db.query(Cidade).order_by(Cidade.nome).all()
 
-    def list_with_hoteis(self) -> list[Cidade]:
+    def list_with_hoteis(self) -> List[Cidade]:
         return (
             self.db.query(Cidade)
             .options(joinedload(Cidade.hoteis).joinedload(Hotel.cidade))

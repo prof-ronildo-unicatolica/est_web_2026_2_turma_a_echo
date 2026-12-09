@@ -24,5 +24,8 @@ class CidadeService:
     def listar(self) -> list[Cidade]:
         return self.repository.list()
 
+    def listar_com_hoteis(self) -> list[Cidade]:
+        return self.repository.list_with_hoteis()
+
     def buscar_por_id(self, cidade_id: uuid.UUID) -> Cidade | None:
         return self.repository.get_by_id(cidade_id)

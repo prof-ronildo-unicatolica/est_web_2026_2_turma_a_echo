@@ -67,4 +67,4 @@ class HotelResponseSchema(BaseModel):
 class CidadeComHoteisSchema(CidadeResponseSchema):
     """Cidade com a lista de hoteis aninhada (Issue #11)."""
 
-    hoteis: list[HotelResponseSchema] = Field(default_factory=list)
+    hoteis: list[HotelResumoSchema] = Field(default_factory=list)
