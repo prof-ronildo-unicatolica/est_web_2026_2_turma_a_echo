@@ -8,7 +8,7 @@ import {
   apiPut,
 } from "../src/services/api.js"
 
-const API_URL = "http://localhost:8000/api/v1"
+const API_URL = "/api/v1"
 
 const originalFetch = globalThis.fetch
 const originalLocalStorage = globalThis.localStorage
