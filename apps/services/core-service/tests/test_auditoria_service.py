@@ -108,9 +108,7 @@ def test_usa_evento_literal_e_intervalo_inclusivo_em_utc_ao_contar_e_buscar(mong
     fim = datetime(2026, 12, 9, 12, 0, 0, 1, tzinfo=timezone.utc)
 
     asyncio.run(
-        AuditoriaService(db).listar_logs(
-            evento="$ne", data_inicio=inicio, data_fim=fim
-        )
+        AuditoriaService(db).listar_logs(evento="$ne", data_inicio=inicio, data_fim=fim)
     )
 
     filtro = {
@@ -270,15 +268,19 @@ def test_preserva_posicao_de_registros_incompletos_ou_malformados(mongo):
     resultado = asyncio.run(AuditoriaService(db).listar_logs())
 
     assert resultado["total"] == 3
-    assert resultado["registros"] == [
-        {
-            "_id": None,
-            "evento": None,
-            "timestamp": None,
-            "disciplina_id": None,
-            "nome": None,
-            "ano": None,
-            "semestre": None,
-            "professor_id": None,
-        }
-    ] * 3
+    assert (
+        resultado["registros"]
+        == [
+            {
+                "_id": None,
+                "evento": None,
+                "timestamp": None,
+                "disciplina_id": None,
+                "nome": None,
+                "ano": None,
+                "semestre": None,
+                "professor_id": None,
+            }
+        ]
+        * 3
+    )
