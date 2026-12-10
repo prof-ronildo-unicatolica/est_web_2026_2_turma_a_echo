@@ -5,12 +5,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.schemas.hotel import CidadeCreateSchema, CidadeResponseSchema
+from app.schemas.hotel import (
+    CidadeComHoteisSchema,
+    CidadeCreateSchema,
+    CidadeResponseSchema,
+)
 from app.services.cidade_service import CidadeJaExisteError, CidadeService
 
 router = APIRouter(prefix="/cidades", tags=["Cidades"])
-
-DbSession = Annotated[Session, Depends(get_db)]
+SessaoDep = Annotated[Session, Depends(get_db)]
 
 
 @router.post(
@@ -19,12 +22,14 @@ DbSession = Annotated[Session, Depends(get_db)]
     status_code=status.HTTP_201_CREATED,
     summary="Cria uma cidade",
     responses={
-        status.HTTP_409_CONFLICT: {"description": "Cidade com mesmo nome ja cadastrada"},
+        status.HTTP_409_CONFLICT: {
+            "description": "Cidade com mesmo nome ja cadastrada"
+        },
     },
 )
 def criar_cidade(
     payload: CidadeCreateSchema,
-    db: DbSession,
+    db: SessaoDep,
 ):
     service = CidadeService(db)
 
@@ -39,11 +44,11 @@ def criar_cidade(
 
 @router.get(
     "",
-    response_model=list[CidadeResponseSchema],
-    summary="Lista as cidades em ordem alfabetica",
+    response_model=list[CidadeComHoteisSchema],
+    summary="Lista as cidades com seus hotéis",
 )
-def listar_cidades(db: DbSession):
-    return CidadeService(db).listar()
+def listar_cidades(db: SessaoDep):
+    return CidadeService(db).listar_com_hoteis()
 
 
 @router.get(
@@ -51,12 +56,14 @@ def listar_cidades(db: DbSession):
     response_model=CidadeResponseSchema,
     summary="Busca uma cidade pelo identificador",
     responses={
-        status.HTTP_404_NOT_FOUND: {"description": "Cidade nao encontrada"},
+        status.HTTP_404_NOT_FOUND: {
+            "description": "Cidade nao encontrada"
+        },
     },
 )
 def buscar_cidade_por_id(
     cidade_id: uuid.UUID,
-    db: DbSession,
+    db: SessaoDep,
 ):
     cidade = CidadeService(db).buscar_por_id(cidade_id)
     if cidade is None:

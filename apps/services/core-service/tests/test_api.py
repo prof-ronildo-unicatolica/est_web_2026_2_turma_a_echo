@@ -33,7 +33,9 @@ def test_get_sobre_inclui_stacks_e_disciplinas(client, db_session):
     python = Linguagem(nome="Python")
     stack = Stack(
         nome="Backend",
-        tecnologias=[Tecnologia(nome="FastAPI", linguagens=[python])],
+        tecnologias=[
+            Tecnologia(nome="FastAPI", linguagens=[python]),
+        ],
     )
     db_session.add(stack)
     db_session.add(
@@ -90,6 +92,17 @@ def test_criar_disciplina_com_dados_invalidos_returns_422(client):
     }
     response = client.post("/api/v1/sobre/disciplinas", json=payload)
     assert response.status_code == 422
+
+
+def test_criar_disciplina_com_nome_vazio_ou_espacos_returns_422(client):
+    for nome in ("", "   "):
+        payload = {
+            "nome": nome,
+            "ano": 2026,
+            "semestre": 2,
+        }
+        response = client.post("/api/v1/sobre/disciplinas", json=payload)
+        assert response.status_code == 422
 
 
 def test_buscar_cidade_por_id_returns_200_e_404(client, db_session):

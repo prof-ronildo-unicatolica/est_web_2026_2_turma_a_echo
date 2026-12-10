@@ -178,12 +178,18 @@ def test_hotel_service_barra_atualizacao_com_cidade_inexistente(db_session):
     cidade = CidadeService(db_session).criar("Fortaleza")
     service = HotelService(db_session)
     hotel = service.criar("Hotel A", cidade.id, 3)
+    hotel_id = hotel.id
+    dados_originais = (hotel.nome, hotel.cidade_id, hotel.estrelas)
 
     with pytest.raises(CidadeNaoEncontradaError):
-        service.atualizar(hotel.id, cidade_id=uuid.uuid4())
+        service.atualizar(hotel_id, nome="Hotel B", cidade_id=uuid.uuid4(), estrelas=5)
 
-    db_session.expire_all()
-    assert service.buscar_por_id(hotel.id).cidade_id == cidade.id
+    dados_na_sessao = (hotel.nome, hotel.cidade_id, hotel.estrelas)
+    db_session.commit()
+    hotel_salvo = service.buscar_por_id(hotel_id)
+    dados_salvos = (hotel_salvo.nome, hotel_salvo.cidade_id, hotel_salvo.estrelas)
+
+    assert (dados_na_sessao, dados_salvos) == (dados_originais, dados_originais)
 
 
 def test_hotel_service_atualiza_hotel_inexistente(db_session):
