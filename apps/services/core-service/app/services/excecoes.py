@@ -21,3 +21,11 @@ class CidadeNaoEncontradaError(RegraDeNegocioError):
 
 class HotelNaoEncontradoError(RegraDeNegocioError):
     pass
+
+
+class QuartoNaoEncontradoError(RegraDeNegocioError):
+    pass
+
+
+class NumeroQuartoJaExisteError(RegraDeNegocioError):
+    pass
