@@ -2,7 +2,7 @@
 name = "core-service"
 version = "0.1.0"
 description = "Servico principal do Sistema de Reservas de Rede Hoteleira"
-authors = ["Alpha Team"]
+authors = ["Equipe Echo"]
 readme = "README.md"
 package-mode = false
 
@@ -25,6 +25,15 @@ pyjwt = "^2.13.0"
 ruff = "^0.3.0"
 pytest = "^8.0.0"
 httpx = "^0.27.0"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-q --disable-warnings"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
 
 [build-system]
 requires = ["poetry-core"]
