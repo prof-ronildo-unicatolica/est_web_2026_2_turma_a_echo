@@ -1,6 +1,8 @@
 import uuid
 
-from app.models.tutorial import Linguagem, Stack, Tecnologia
+from sqlalchemy import inspect
+
+from app.models.tutorial import Disciplina, Linguagem, Stack, Tecnologia
 from app.repositories.tutorial_repository import TutorialRepository
 from app.repositories.usuario_repository import UsuarioRepository
 
@@ -129,3 +131,36 @@ def test_usuario_repository_create_admin(db_session):
     encontrado = repo.get_by_email("admin.echo@unicatolica.edu.br")
     assert encontrado is not None
     assert encontrado.is_admin is True
+
+
+
+def test_get_professor_by_id_carrega_disciplinas_e_tecnologias(db_session):
+    repo = TutorialRepository(db_session)
+    professor = repo.create_professor(
+        nome="Professor com Disciplina",
+        email="professor.disciplina@unicatolica.edu.br",
+        sala="Sala C",
+    )
+
+    stack = Stack(nome="Stack de Teste")
+    tecnologia = Tecnologia(nome="Tecnologia de Teste", stack=stack)
+    disciplina = Disciplina(
+        nome="Disciplina de Teste",
+        ano=2026,
+        semestre=1,
+        professor_id=professor.id,
+        tecnologias=[tecnologia],
+    )
+    db_session.add(disciplina)
+    db_session.commit()
+    db_session.expire_all()
+
+    fetched_professor = repo.get_professor_by_id(professor.id)
+
+    assert fetched_professor is not None
+    assert "disciplinas" not in inspect(fetched_professor).unloaded
+    assert len(fetched_professor.disciplinas) == 1
+
+    fetched_disciplina = fetched_professor.disciplinas[0]
+    assert "tecnologias" not in inspect(fetched_disciplina).unloaded
+    assert fetched_disciplina.tecnologias[0].nome == "Tecnologia de Teste"

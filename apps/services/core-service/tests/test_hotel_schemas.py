@@ -46,3 +46,24 @@ def test_post_cidade_com_nome_so_de_espacos_retorna_422(client):
 
     assert resposta.status_code == 422
     assert client.get("/api/v1/cidades").json() == []
+
+
+def test_hotel_create_rejeita_cidade_id_que_nao_seja_uuid():
+    with pytest.raises(ValidationError):
+        HotelCreateSchema(
+            nome="Hotel Central",
+            cidade_id="nao-e-um-uuid",
+            estrelas=3,
+        )
+
+
+def test_hotel_create_aceita_cidade_id_uuid_valido():
+    cidade_id = uuid.uuid4()
+
+    payload = HotelCreateSchema(
+        nome="Hotel Central",
+        cidade_id=cidade_id,
+        estrelas=3,
+    )
+
+    assert payload.cidade_id == cidade_id
