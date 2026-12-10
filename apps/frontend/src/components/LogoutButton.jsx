@@ -1,5 +1,7 @@
+import { clearToken } from "../services/auth"
+
 function handleLogout() {
-  localStorage.removeItem("token")
+  clearToken()
   window.location.href = "/login"
 }
 

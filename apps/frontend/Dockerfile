@@ -10,7 +10,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --silent
 
 # Copia apenas os artefatos necessarios ao build (evita copiar .env ou .git)
-COPY index.html vite.config.js .eslintrc.cjs ./
+COPY index.html vite.config.js ./
 COPY src/ ./src/
 RUN npm run build
 
