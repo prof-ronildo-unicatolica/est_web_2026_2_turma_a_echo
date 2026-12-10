@@ -1,7 +1,7 @@
 import uuid
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProfessorBaseSchema(BaseModel):
@@ -61,12 +61,19 @@ class ProfessorCreateSchema(BaseModel):
 class DisciplinaCreateSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    nome: str
+    nome: str = Field(min_length=1)
     ano: int
     semestre: int
     # Obrigatorio: sem ele a disciplina era atribuida em silencio ao professor
     # do seed.
     professor_id: uuid.UUID
+
+    @field_validator("nome", mode="before")
+    @classmethod
+    def normalizar_nome(cls, valor: Any) -> Any:
+        if isinstance(valor, str):
+            return valor.strip()
+        return valor
 
 
 class DisciplinaResponseSimpleSchema(BaseModel):

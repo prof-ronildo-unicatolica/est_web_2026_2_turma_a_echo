@@ -61,7 +61,19 @@ def test_criar_disciplina_com_dados_invalidos_returns_422(client):
     assert response.status_code == 422
 
 
-# 5. Teste de 500 Internal Server Error
+# 5. Teste de 422 para nome vazio ou composto apenas por espaços
+def test_criar_disciplina_com_nome_vazio_ou_espacos_returns_422(client):
+    for nome in ("", "   "):
+        payload = {
+            "nome": nome,
+            "ano": 2026,
+            "semestre": 2,
+        }
+        response = client.post("/api/v1/sobre/disciplinas", json=payload)
+        assert response.status_code == 422
+
+
+# 6. Teste de 500 Internal Server Error
 def test_trigger_server_error_returns_500(client):
     response = client.get("/api/v1/debug/error")
     assert response.status_code == 500
