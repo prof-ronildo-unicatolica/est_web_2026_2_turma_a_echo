@@ -111,6 +111,7 @@ Após iniciar o servidor, acesse a documentação interativa oficial do Swagger 
 | `POST` | `/api/v1/auth/register` | público | Cadastra usuário comum |
 | `POST` | `/api/v1/auth/login` | público | Devolve o JWT |
 | `GET` | `/api/v1/auth/me` | autenticado | Perfil do usuário do token |
+| `GET` | `/api/v1/admin/auditoria` | admin | Consulta paginada dos logs operacionais no MongoDB |
 | `POST` / `GET` | `/api/v1/cidades` | público | Cria e lista cidades |
 | `GET` | `/api/v1/cidades/{id}` | público | Busca uma cidade pelo identificador |
 | `GET` | `/api/v1/hoteis?cidade_id=` | público | Lista hotéis com a cidade aninhada, com filtro opcional |
@@ -122,6 +123,120 @@ Após iniciar o servidor, acesse a documentação interativa oficial do Swagger 
 Cadastro e login aceitam senhas de 1 a 72 bytes em UTF-8 e preservam os espaços.
 Os hashes existentes são mantidos. Senhas vazias ou acima do limite que eram aceitas
 anteriormente recebem HTTP 401 e precisam ser redefinidas para voltar a autenticar.
+
+---
+
+## Consulta administrativa de auditoria
+
+`GET /api/v1/admin/auditoria` permite que administradores consultem os logs
+operacionais já gravados na coleção `logs_auditoria` do MongoDB. A rota é
+exclusivamente de leitura. Envie o JWT obtido em `POST /api/v1/auth/login`
+no cabeçalho `Authorization: Bearer <token>`. O controle por perfil (RBAC)
+exige uma conta com `is_admin=True` antes de acessar o MongoDB.
+
+### Parâmetros de consulta
+
+| Parâmetro | Padrão | Regra |
+| --- | --- | --- |
+| `pagina` | `1` | Inteiro a partir de 1. O deslocamento `(pagina - 1) × limite` deve caber em um inteiro de 64 bits com sinal. |
+| `limite` | `20` | Inteiro de 1 a 100 registros por página. |
+| `evento` | Sem filtro | Nome exato do evento, com distinção entre maiúsculas e minúsculas. O valor é tratado como texto literal. |
+| `data_inicio` | Sem limite inicial | Instante inicial inclusivo, com fuso horário. |
+| `data_fim` | Sem limite final | Instante final inclusivo, com fuso horário. |
+
+Os filtros podem ser usados juntos ou separadamente. Quando ambas as datas
+são informadas, o início deve ser anterior ou igual ao fim. Use ISO 8601 com
+`Z` ou deslocamento explícito, como `-03:00`. O serviço converte os limites
+para UTC antes da consulta. O worker armazena timestamps como texto ISO 8601
+com o sufixo `+00:00` e até seis casas decimais para os microssegundos.
+Os registros são ordenados por `timestamp` do mais recente ao mais antigo,
+com `_id` decrescente como desempate.
+
+### Exemplos
+
+Consulta com a paginação padrão e consulta filtrada por evento e período, com
+um token de administrador do ambiente local em `TOKEN_ADMIN`.
+
+```bash
+curl -H "Authorization: Bearer ${TOKEN_ADMIN}" \
+  http://localhost:8000/api/v1/admin/auditoria
+
+curl --get http://localhost:8000/api/v1/admin/auditoria \
+  -H "Authorization: Bearer ${TOKEN_ADMIN}" \
+  --data-urlencode "pagina=1" \
+  --data-urlencode "limite=10" \
+  --data-urlencode "evento=disciplina.criada" \
+  --data-urlencode "data_inicio=2026-12-09T09:00:00-03:00" \
+  --data-urlencode "data_fim=2026-12-09T13:00:00Z"
+```
+
+Resposta HTTP 200 da consulta filtrada, com dados fictícios.
+
+```json
+{
+  "registros": [
+    {
+      "_id": "6756cf39e3fc9819bc650001",
+      "evento": "disciplina.criada",
+      "timestamp": "2026-12-09T12:30:00.123456+00:00",
+      "disciplina_id": "7",
+      "nome": "Redes de Computadores",
+      "ano": 2026,
+      "semestre": 2,
+      "professor_id": "3"
+    }
+  ],
+  "pagina": 1,
+  "limite": 10,
+  "total": 1,
+  "total_paginas": 1
+}
+```
+
+`total` conta os registros que atendem aos filtros. Uma página além do
+último resultado retorna `registros: []` e mantém os totais da consulta.
+Sem registros correspondentes, `total` e `total_paginas` são zero.
+
+### Respostas HTTP
+
+| Código | Comportamento |
+| --- | --- |
+| `200` | Retorna os registros e os metadados de paginação, inclusive quando a página está vazia. |
+| `401` | JWT inválido, expirado ou sem usuário válido. A resposta inclui `WWW-Authenticate: Bearer`. |
+| `403` | Credencial Bearer ausente ou usuário autenticado sem perfil de administrador. |
+| `422` | Parâmetro inválido, como limite acima de 100, evento vazio, data sem fuso ou intervalo invertido. |
+| `503` | A consulta ao MongoDB falhou. A resposta contém apenas a mensagem genérica abaixo. |
+
+```json
+{
+  "detail": "Logs de auditoria temporariamente indisponíveis."
+}
+```
+
+### Proteção dos dados e limites
+
+O MongoDB recebe uma projeção explícita dos campos permitidos. A resposta
+converte `ObjectId` em texto e preenche os campos de disciplina somente para
+`disciplina.criada`. Em outros eventos, esses campos aparecem como `null`.
+Payloads arbitrários, tokens, hashes de senha e detalhes de conexão ficam
+fora da resposta. Os erros de validação omitem os valores submetidos.
+
+Campos ausentes ou com tipo inválido aparecem como `null`. Um timestamp
+legado fora do formato do worker pode cair no intervalo pela comparação
+textual e aparecer como `null` na resposta. A contagem e a leitura da página
+são operações separadas. Gravações simultâneas do worker podem causar uma
+diferença temporária entre os totais e os registros retornados.
+
+Os testes do serviço e do endpoint usam dublês do MongoDB. O escopo cobre a
+consulta aos logs existentes. O fluxo completo de auditoria de mudanças de
+status de reservas previsto no RFO11 fica fora desta entrega.
+
+A Issue #94 faz parte da Sprint 10 (Aula 12) e atende à consulta prevista no
+UC11 — Monitorar Trilha de Auditoria. O acesso administrativo segue o
+RFO02 e a resposta `503` para falhas do MongoDB aplica o RNFO06.
+[Issue #94](https://github.com/prof-ronildo-unicatolica/est_web_2026_2_turma_a_echo/issues/94)
+· [Roadmap da Sprint 10](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/01_planejamento_metodologia/roadmap_sprints.md#sprint-10--cruds-admin-restantes-e-auditoria-aula-12)
+· [Requisitos e casos de uso](https://github.com/prof-ronildo-unicatolica/estagio-desenvolvimento-web/blob/main/docs/02_engenharia_software/requisitos_casos_uso.md).
 
 ---
 
