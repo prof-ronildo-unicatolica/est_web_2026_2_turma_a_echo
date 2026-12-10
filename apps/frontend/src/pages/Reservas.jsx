@@ -61,7 +61,7 @@ export default function Reservas() {
 
   function adicionarReserva(hotel) {
     const nomeLimpo = hospedeNome.trim() || "Hóspede Padrão"
-    const totalNoites = Math.max(1, Number(noites) || 1)
+    const totalNoites = Math.min(30, Math.max(1, Number(noites) || 1))
     const novaReserva = {
       codigo: `${hotel.id}-${totalNoites}-${nomeLimpo}`,
       hotelId: hotel.id,
