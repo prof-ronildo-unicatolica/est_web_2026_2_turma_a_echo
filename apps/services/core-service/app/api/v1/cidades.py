@@ -1,11 +1,18 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.schemas.hotel import CidadeCreateSchema, CidadeResponseSchema
+from app.schemas.hotel import (
+    CidadeComHoteisSchema,
+    CidadeCreateSchema,
+    CidadeResponseSchema,
+)
 from app.services.cidade_service import CidadeJaExisteError, CidadeService
 
 router = APIRouter(prefix="/cidades", tags=["Cidades"])
+SessaoDep = Annotated[Session, Depends(get_db)]
 
 
 @router.post(
@@ -16,7 +23,7 @@ router = APIRouter(prefix="/cidades", tags=["Cidades"])
 )
 def criar_cidade(
     payload: CidadeCreateSchema,
-    db: Session = Depends(get_db),
+    db: SessaoDep,
 ):
     service = CidadeService(db)
 
@@ -31,8 +38,8 @@ def criar_cidade(
 
 @router.get(
     "",
-    response_model=list[CidadeResponseSchema],
-    summary="Lista as cidades",
+    response_model=list[CidadeComHoteisSchema],
+    summary="Lista as cidades com seus hotéis",
 )
-def listar_cidades(db: Session = Depends(get_db)):
-    return CidadeService(db).listar()
+def listar_cidades(db: SessaoDep):
+    return CidadeService(db).listar_com_hoteis()

@@ -1,5 +1,6 @@
 import uuid
 from typing import Any
+
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.tutorial import (
@@ -29,13 +30,23 @@ class TutorialRepository:
         return (
             self.db.query(Stack)
             .options(joinedload(Stack.tecnologias).joinedload(Tecnologia.linguagens))
+            .order_by(Stack.nome)
             .all()
         )
 
-    def get_professor_by_id(self, professor_id) -> Professor | None:
+    def get_professor_by_id(self, professor_id: Any) -> Professor | None:
+        if isinstance(professor_id, str):
+            try:
+                professor_id = uuid.UUID(professor_id)
+            except ValueError:
+                return None
+
         return (
             self.db.query(Professor)
-            .options(joinedload(Professor.detalhe))
+            .options(
+                joinedload(Professor.detalhe),
+                joinedload(Professor.disciplinas).joinedload(Disciplina.tecnologias),
+            )
             .filter(Professor.id == professor_id)
             .first()
         )
@@ -45,8 +56,8 @@ class TutorialRepository:
         nome: str,
         email: str,
         sala: str,
-        biografia: str = None,
-        biografia_mapa: dict = None,
+        biografia: str | None = None,
+        biografia_mapa: dict[str, Any] | None = None,
     ) -> Professor:
         prof = Professor(nome=nome, email=email)
         self.db.add(prof)

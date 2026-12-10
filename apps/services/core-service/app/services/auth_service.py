@@ -6,7 +6,10 @@ from app.core.security import (
     verify_password,
 )
 from app.models.usuario import Usuario
-from app.repositories.usuario_repository import UsuarioRepository
+from app.repositories.usuario_repository import (
+    EmailJaCadastradoError,
+    UsuarioRepository,
+)
 
 
 class AuthService:
@@ -24,18 +27,23 @@ class AuthService:
 
         senha_hash = hash_password(senha)
 
-        return self.repository.create(
-            nome=nome,
-            email=email,
-            senha_hash=senha_hash,
-            is_admin=False,
-        )
+        try:
+            return self.repository.create(
+                nome=nome,
+                email=email,
+                senha_hash=senha_hash,
+                is_admin=False,
+            )
+        except EmailJaCadastradoError:
+            return None
 
     def login(
         self,
         email: str,
         senha: str,
     ) -> str | None:
+        if "\x00" in email:
+            return None
         usuario = self.repository.get_by_email(email)
 
         if usuario is None:

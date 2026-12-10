@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1.auditoria import router as auditoria_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.cidades import router as cidades_router
 from app.api.v1.health import router as health_router
@@ -30,7 +31,7 @@ app = FastAPI(
 # Configuração de CORS para permitir acesso do Frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -41,6 +42,7 @@ app.include_router(sobre_router, prefix=settings.API_V1_STR)
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(cidades_router, prefix=settings.API_V1_STR)
 app.include_router(hoteis_router, prefix=settings.API_V1_STR)
+app.include_router(auditoria_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/")
