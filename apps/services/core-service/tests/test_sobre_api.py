@@ -1,9 +1,11 @@
 import uuid
 from unittest.mock import AsyncMock, patch
 
+from app.models.tutorial import Linguagem, Stack, Tecnologia
 from app.repositories.tutorial_repository import TutorialRepository
 
 DISCIPLINAS = "/api/v1/sobre/disciplinas"
+STACKS = "/api/v1/sobre/stacks"
 
 
 def test_criar_disciplina_sem_professor_id_retorna_422(client):
@@ -39,3 +41,27 @@ def test_criar_disciplina_devolve_ids_como_uuid(mock_publish, client, db_session
     corpo = resposta.json()
     assert uuid.UUID(corpo["id"])
     assert corpo["professor_id"] == str(prof.id)
+
+
+def test_listar_stacks_retorna_tecnologias_e_linguagens(client, db_session):
+    python = Linguagem(nome="Python")
+    fastapi = Tecnologia(nome="FastAPI", linguagens=[python])
+    backend = Stack(nome="Backend", tecnologias=[fastapi])
+
+    db_session.add(backend)
+    db_session.commit()
+
+    resposta = client.get(STACKS)
+
+    assert resposta.status_code == 200
+    assert resposta.json() == [
+        {
+            "nome": "Backend",
+            "tecnologias": [
+                {
+                    "nome": "FastAPI",
+                    "linguagens": ["Python"],
+                }
+            ],
+        }
+    ]
