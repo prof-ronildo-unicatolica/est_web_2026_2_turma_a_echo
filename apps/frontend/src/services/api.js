@@ -1,3 +1,5 @@
+import { clearToken, getToken } from "./auth"
+
 // Em desenvolvimento o Vite repassa /api para o backend (vite.config.js) e, no
 // Docker, o nginx faz o mesmo. VITE_API_URL permite configurar outro host.
 const API_URL = import.meta.env?.VITE_API_URL ?? "/api/v1"
@@ -5,7 +7,7 @@ const API_URL = import.meta.env?.VITE_API_URL ?? "/api/v1"
 const ERRO_PADRAO = "Erro ao acessar a API"
 
 function getHeaders() {
-  const token = localStorage.getItem("token")
+  const token = getToken()
 
   return {
     "Content-Type": "application/json",
@@ -51,7 +53,7 @@ async function handleResponse(response, endpoint) {
   const data = await lerCorpo(response)
 
   if (response.status === 401 && endpoint !== "/auth/login") {
-    localStorage.removeItem("token")
+    clearToken()
     window.location.href = "/login"
     throw new Error("Sessão expirada")
   }

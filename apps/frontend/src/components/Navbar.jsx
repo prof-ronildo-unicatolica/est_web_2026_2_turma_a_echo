@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react"
-import { Link, NavLink, useLocation } from "react-router-dom"
+import { useEffect, useState, useSyncExternalStore } from "react"
+import { Link, NavLink } from "react-router-dom"
+import { getToken, subscribe } from "../services/auth"
 import LogoutButton from "./LogoutButton"
 import { apiGet } from "../services/api"
 
@@ -19,22 +20,43 @@ function classeDoLink({ isActive }) {
 }
 
 export default function Navbar() {
-  // useLocation faz a barra re-renderizar a cada troca de rota, e assim ela
-  // percebe o token gravado pelo login ou apagado pelo logout.
-  useLocation()
-  const token = localStorage.getItem("token")
-  const [isAdmin, setIsAdmin] = useState(false)
+  const token = useSyncExternalStore(subscribe, getToken, getToken)
+  const [adminState, setAdminState] = useState({
+    token: null,
+    isAdmin: false,
+  })
 
   useEffect(() => {
-    if (!token) {
-      setIsAdmin(false)
-      return
-    }
+    if (!token) return
+
+    let ativo = true
 
     apiGet("/auth/me")
-      .then((usuario) => setIsAdmin(Boolean(usuario?.is_admin)))
-      .catch(() => setIsAdmin(false))
+      .then((usuario) => {
+        if (ativo) {
+          setAdminState({
+            token,
+            isAdmin: Boolean(usuario?.is_admin),
+          })
+        }
+      })
+      .catch(() => {
+        if (ativo) {
+          setAdminState({
+            token,
+            isAdmin: false,
+          })
+        }
+      })
+
+    return () => {
+      ativo = false
+    }
   }, [token])
+
+  const isAdmin = Boolean(
+    token && adminState.token === token && adminState.isAdmin,
+  )
 
   return (
     <nav className="navbar navbar-expand-lg bg-dark navbar-dark">

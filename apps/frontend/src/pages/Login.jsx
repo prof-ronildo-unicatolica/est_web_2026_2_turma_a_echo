@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { apiGet, apiPost } from "../services/api"
+import { setToken } from "../services/auth"
 
 function extrairTokenDeAcesso(resposta) {
   if (!resposta) {
@@ -28,7 +29,11 @@ export default function Login() {
       })
 
       const token = extrairTokenDeAcesso(data)
-      localStorage.setItem("token", token)
+      if (!token) {
+        throw new Error("A API não retornou um token de acesso.")
+      }
+
+      setToken(token)
 
       const usuario = await apiGet("/auth/me")
       setPerfilAutenticado(usuario)
