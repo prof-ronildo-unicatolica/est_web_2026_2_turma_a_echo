@@ -126,6 +126,191 @@ anteriormente recebem HTTP 401 e precisam ser redefinidas para voltar a autentic
 
 ---
 
+## API de quartos (Issue #97)
+
+As consultas são públicas. Para cadastrar, atualizar ou excluir, faça login
+em `POST /api/v1/auth/login` com uma conta de administrador (`is_admin=true`)
+e envie o JWT no cabeçalho `Authorization: Bearer <token>`.
+
+| Método | Rota | Acesso | Resposta de sucesso |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/quartos` | Administrador | `201` com o quarto criado |
+| `GET` | `/api/v1/quartos` | Público | `200` com a lista de quartos |
+| `GET` | `/api/v1/quartos/{quarto_id}` | Público | `200` com o quarto |
+| `PUT` | `/api/v1/quartos/{quarto_id}` | Administrador | `200` com o quarto atualizado |
+| `DELETE` | `/api/v1/quartos/{quarto_id}` | Administrador | `204` com corpo vazio |
+
+O filtro opcional `hotel_id` da listagem recebe o UUID de um hotel. Sem o
+filtro, a rota lista quartos de todos os hotéis. Um hotel existente sem quartos
+retorna `200` com `[]`. Um hotel inexistente retorna `404` e um UUID inválido
+retorna `422`.
+
+### Contrato de dados
+
+- O cadastro exige `hotel_id`, `numero`, `tipo`, `preco_diaria` e `max_adultos`.
+  `max_criancas` é opcional e tem valor padrão `0`. O identificador `id` é
+  gerado como UUIDv4, seguindo o padrão do projeto e preservando a
+  compatibilidade com Python 3.10.
+- `numero` e `tipo` são textos de até 10 e 50 caracteres, respectivamente.
+  A API remove espaços das extremidades e rejeita textos vazios.
+- `preco_diaria` é tratado como `Decimal` e armazenado em `NUMERIC(10,2)`.
+  O valor deve ser finito e estar entre zero e `99999999.99`, com até duas
+  casas decimais significativas. Envie valores fracionários como strings JSON
+  com ponto decimal, por exemplo `"125.30"`. Um número JSON inteiro como
+  `125` também é aceito. Um número JSON fracionário sem aspas, como `125.30`,
+  ou um valor de precisão excessiva, como `"125.301"`, recebe `422`. A
+  resposta sempre representa o preço como string JSON.
+- `max_adultos` e `max_criancas` são inteiros JSON com mínimo de `1` e `0`,
+  respectivamente. O máximo de cada campo é `2147483647`.
+- O `PUT` atualiza apenas os campos presentes no corpo. Campos omitidos
+  preservam seus valores e campos enviados como `null` recebem `422`. Uma
+  mudança de hotel ou número obedece à unicidade do par resultante. Se a
+  operação falhar, nenhuma alteração do quarto é confirmada.
+
+### Exemplos de requisições e respostas
+
+Os exemplos usam identificadores fictícios. Substitua o UUID do hotel por
+um hotel existente e use o UUID retornado no cadastro para consultar,
+atualizar ou excluir o quarto.
+
+**Cadastrar um quarto**
+
+```http
+POST /api/v1/quartos HTTP/1.1
+Host: localhost:8000
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "hotel_id": "d474e4c2-c85a-42ba-9a33-6cfa7349a3d9",
+  "numero": "101",
+  "tipo": "Standard",
+  "preco_diaria": "125.30",
+  "max_adultos": 2
+}
+```
+
+Resposta `201 Created`.
+
+```json
+{
+  "id": "82e38ac7-6ef4-4b6f-9871-a93a8b35873d",
+  "hotel_id": "d474e4c2-c85a-42ba-9a33-6cfa7349a3d9",
+  "numero": "101",
+  "tipo": "Standard",
+  "preco_diaria": "125.30",
+  "max_adultos": 2,
+  "max_criancas": 0
+}
+```
+
+**Listar por hotel**
+
+```http
+GET /api/v1/quartos?hotel_id=d474e4c2-c85a-42ba-9a33-6cfa7349a3d9 HTTP/1.1
+Host: localhost:8000
+```
+
+Resposta `200 OK`.
+
+```json
+[
+  {
+    "id": "82e38ac7-6ef4-4b6f-9871-a93a8b35873d",
+    "hotel_id": "d474e4c2-c85a-42ba-9a33-6cfa7349a3d9",
+    "numero": "101",
+    "tipo": "Standard",
+    "preco_diaria": "125.30",
+    "max_adultos": 2,
+    "max_criancas": 0
+  }
+]
+```
+
+**Consultar um quarto**
+
+```http
+GET /api/v1/quartos/82e38ac7-6ef4-4b6f-9871-a93a8b35873d HTTP/1.1
+Host: localhost:8000
+```
+
+Resposta `200 OK` com um objeto JSON no mesmo formato da resposta do cadastro.
+
+**Alterar apenas o preço e a capacidade de crianças**
+
+```http
+PUT /api/v1/quartos/82e38ac7-6ef4-4b6f-9871-a93a8b35873d HTTP/1.1
+Host: localhost:8000
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "preco_diaria": "149.90",
+  "max_criancas": 1
+}
+```
+
+Resposta `200 OK`.
+
+```json
+{
+  "id": "82e38ac7-6ef4-4b6f-9871-a93a8b35873d",
+  "hotel_id": "d474e4c2-c85a-42ba-9a33-6cfa7349a3d9",
+  "numero": "101",
+  "tipo": "Standard",
+  "preco_diaria": "149.90",
+  "max_adultos": 2,
+  "max_criancas": 1
+}
+```
+
+**Excluir um quarto**
+
+```http
+DELETE /api/v1/quartos/82e38ac7-6ef4-4b6f-9871-a93a8b35873d HTTP/1.1
+Host: localhost:8000
+Authorization: Bearer <token>
+```
+
+Resposta `204 No Content`, com corpo vazio.
+
+### Respostas de erro
+
+| Código | Quando ocorre |
+| --- | --- |
+| `401` | JWT inválido, expirado ou sem usuário válido. A resposta inclui `WWW-Authenticate: Bearer`. |
+| `403` | Credencial Bearer ausente ou usuário autenticado sem perfil de administrador. |
+| `404` | O quarto solicitado ou o hotel indicado no cadastro, filtro ou atualização não existe. |
+| `409` | O número de quarto já existe no mesmo hotel. |
+| `422` | O corpo, o identificador na rota ou o filtro é inválido. |
+
+Exemplo de resposta `409 Conflict`.
+
+```json
+{
+  "detail": "Já existe um quarto com esse número no hotel."
+}
+```
+
+### Integridade e verificação
+
+A chave estrangeira `quartos.hotel_id` referencia `hoteis.id` com
+`ON DELETE CASCADE`. Excluir um hotel remove seus quartos. O banco
+exige os campos da tabela e aplica as restrições de preço, capacidade,
+textos preenchidos e unicidade de `(hotel_id, numero)`. Hotéis diferentes
+podem usar o mesmo número de quarto.
+
+A Issue #97 adicionou 81 casos de teste, com 413 testes aprovados na suíte
+completa e Ruff aprovado. A migração `cae9f513d2a4` teve o upgrade e o
+downgrade validados em um PostgreSQL 16 descartável. O conflito de
+unicidade foi simulado com uma violação real da restrição no SQLite.
+Transações concorrentes reais no PostgreSQL ficaram fora dessa validação.
+
+Frontend, disponibilidade por período, reservas e sincronização com
+MongoDB ficam fora do escopo da Issue #97.
+
+---
+
 ## Consulta administrativa de auditoria
 
 `GET /api/v1/admin/auditoria` permite que administradores consultem os logs
